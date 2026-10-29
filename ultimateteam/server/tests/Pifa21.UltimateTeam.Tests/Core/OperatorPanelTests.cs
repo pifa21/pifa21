@@ -231,9 +231,9 @@ public sealed partial class OperatorPanelTests : IDisposable
     }
 
     private async Task<Setup> CreateAsync(IReadOnlyList<Pifa21.UltimateTeam.Core.Content.IContentArea>? contentAreas = null, string? assets = null, string? restartRequests = null, MatchmakingRegistry? lobby = null,
-        OnlineGameSpeed? gameSpeed = null)
+        OnlineGameSpeed? gameSpeed = null, int? marketTarget = null)
     {
-        var runtime = TestRuntime.Create();
+        var runtime = TestRuntime.Create(marketTarget: marketTarget);
         using (await runtime.Game.ForPlayerAsync(PlayerIdentity.Of(DiscordId))) { }
         var registry = new PlayerRegistry(runtime.Fut, new PlayerRegistryOptions(), shared: true);
         var sessions = new NativeSessions(runtime.Game.Config.NativeAuth);
@@ -311,6 +311,72 @@ public sealed partial class OperatorPanelTests : IDisposable
         Assert.Equal(["overpriced", "instantBuy"], flagged["flags"]!.AsArray().Select(flag => flag!.GetValue<string>()).ToArray());
         Assert.Single((await Send(setup.Panel, "GET", "/panel/api/market-log?club=72")).Json!["trades"]!.AsArray());
         Assert.Equal(400, (await Send(setup.Panel, "GET", "/panel/api/market-log?club=abc")).Status);
+    }
+
+    /// <summary>
+    /// Market log's AI seller: switching it on publishes aiListings.target live, the report counts its listings, the bids on them
+    /// and the coins its sales and the player-sale tax took out, and switching it off can end every listing nobody bid on.
+    /// </summary>
+    [Fact]
+    public async Task MarketLogSwitchesTheAiSellerAndReportsItsListingsBidsAndCoins()
+    {
+        using var setup = await CreateAsync();
+        var maxTarget = setup.Runtime.Game.Rules.Market.AiListings.MaxTarget;
+        var off = (await Send(setup.Panel, "GET", "/panel/api/market-log/ai")).Json!;
+        Assert.Equal((0L, 0L, 0L), (off["switch"]!["target"]!.GetValue<long>(), off["switch"]!["effectiveTarget"]!.GetValue<long>(), off["listings"]!["active"]!.GetValue<long>()));
+
+        var on = await Send(setup.Panel, "POST", "/panel/api/market-log/ai", "{\"target\":40}");
+        Assert.Equal(200, on.Status);
+        Assert.Equal(40L, on.Json!["state"]!["switch"]!["target"]!.GetValue<long>());
+        Assert.Equal(40, setup.Runtime.Game.Rules.Market.AiListings.Target);
+        Assert.Equal(40, await setup.Runtime.Fut.Market.SeedAiListingsAsync());
+        setup.Runtime.Game.InUnit(async uow =>
+        {
+            var club = await uow.ScalarAsync<long>("SELECT min(id) FROM ultimateteam.clubs");
+            await uow.ExecuteAsync("""
+                UPDATE ultimateteam.market_listings SET bidder_club_id = @club, current_bid = 1500
+                WHERE market_listing_id = (SELECT min(market_listing_id) FROM ultimateteam.market_listings WHERE kind = 'ai')
+                """, ("club", club));
+            // One sale by an AI seller (its whole price leaves the economy) and one between players (its tax does).
+            await uow.ExecuteAsync("""
+                INSERT INTO ultimateteam.market_trades(trade_id, sold_at, sale, seller_club_id, seller_name, buyer_club_id, definition_id, resource_id,
+                    rating, rareflag, price, seller_proceeds, starting_bid, buy_now, listed_at)
+                VALUES (9100, @sold, 'buyNow', NULL, 'AI', @club, 1, 158023, 80, 1, 5000, 0, 1000, 5000, @sold - 600),
+                       (9101, @sold, 'auction', 70, 'seller', @club, 1, 158023, 80, 1, 1000, 950, 150, 2000, @sold - 600)
+                """, ("sold", uow.NowSeconds - 60), ("club", club));
+        });
+        var report = (await Send(setup.Panel, "GET", "/panel/api/market-log/ai")).Json!;
+        Assert.Equal((40L, 1L, 1L, 1500L), (report["listings"]!["active"]!.GetValue<long>(), report["listings"]!["withBids"]!.GetValue<long>(),
+            report["listings"]!["bidders"]!.GetValue<long>(), report["listings"]!["coinsInBids"]!.GetValue<long>()));
+        Assert.Equal((1L, 5000L, 1L, 50L, 5050L, 0L), (report["coins"]!["aiSales"]!.GetValue<long>(), report["coins"]!["aiSaleCoins"]!.GetValue<long>(),
+            report["coins"]!["playerSales"]!.GetValue<long>(), report["coins"]!["taxCoins"]!.GetValue<long>(),
+            report["coins"]!["destroyed"]!.GetValue<long>(), report["coins"]!["created"]!.GetValue<long>()));
+
+        foreach (var refused in new[] { "{}", $"{{\"target\":{maxTarget + 1}}}", "{\"target\":-1}", "{\"target\":10,\"endUnbid\":true}" })
+            Assert.Equal(400, (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", refused)).Status);
+        Assert.Equal(405, (await Send(setup.Panel, "DELETE", "/panel/api/market-log/ai")).Status);
+
+        // Off with its listings ended: the one with a bid runs on, and the save is a Changes history entry like any rules save.
+        var stopped = (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", "{\"target\":0,\"endUnbid\":true}")).Json!;
+        Assert.Equal(39L, stopped["ended"]!.GetValue<long>());
+        Assert.Equal((0L, 1L), (stopped["state"]!["switch"]!["target"]!.GetValue<long>(), stopped["state"]!["listings"]!["active"]!.GetValue<long>()));
+        Assert.Equal(0, await setup.Runtime.Fut.Market.SeedAiListingsAsync());
+        var saves = setup.Runtime.Game.InUnit(uow => uow.ScalarAsync<long>("""
+            SELECT count(*) FROM ultimateteam.content_changes c JOIN ultimateteam.content_changesets s USING (changeset_id)
+            WHERE s.status = 'published' AND c.area = 'rules' AND c.target_key = '{"file":"market","path":["aiListings","target"]}'::jsonb
+            """));
+        Assert.Equal(2, saves);
+    }
+
+    /// <summary>The server's market target setting wins over the rule, so the panel refuses to switch it.</summary>
+    [Fact]
+    public async Task MarketLogRefusesTheSwitchWhileTheServerSettingDecidesTheTarget()
+    {
+        using var setup = await CreateAsync(marketTarget: 0);
+        var state = (await Send(setup.Panel, "GET", "/panel/api/market-log/ai")).Json!;
+        Assert.Equal(0L, state["switch"]!["environmentTarget"]!.GetValue<long>());
+        Assert.Equal(409, (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", "{\"target\":40}")).Status);
+        Assert.Equal(0, setup.Runtime.Game.Rules.Market.AiListings.Target);
     }
 
     [Fact]
