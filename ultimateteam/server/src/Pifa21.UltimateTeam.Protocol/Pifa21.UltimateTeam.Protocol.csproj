@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Pifa21.UltimateTeam.Protocol</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pifa21.UltimateTeam.Tests" />
+  </ItemGroup>
+</Project>

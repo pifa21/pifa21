@@ -1,0 +1,4 @@
+bin/
+obj/
+# A local signer run keeps its private key here (SIGNER_DATA_DIR defaults beside the binary); never commit it.
+signer-data/

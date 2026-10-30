@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The launcher's logic, shared by the console launcher (pifa21-play) and the Windows GUI (PIFA21Play). -->
+  <PropertyGroup>
+    <RootNamespace>Pifa21.SelfHost.Launcher</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pifa21.SelfHost.Tests" />
+  </ItemGroup>
+</Project>

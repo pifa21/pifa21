@@ -1,0 +1,10 @@
+<Solution>
+  <Project Path="../server/src/Pifa21.UltimateTeam.Core/Pifa21.UltimateTeam.Core.csproj" />
+  <Project Path="../server/src/Pifa21.UltimateTeam.Protocol/Pifa21.UltimateTeam.Protocol.csproj" />
+  <Project Path="../server/src/Pifa21.UltimateTeam.Server/Pifa21.UltimateTeam.Server.csproj" />
+  <Project Path="Pifa21.SelfHost.Client/Pifa21.SelfHost.Client.csproj" />
+  <Project Path="Pifa21.SelfHost.Gui/Pifa21.SelfHost.Gui.csproj" />
+  <Project Path="Pifa21.SelfHost.Launcher/Pifa21.SelfHost.Launcher.csproj" />
+  <Project Path="Pifa21.SelfHost.Signer/Pifa21.SelfHost.Signer.csproj" />
+  <Project Path="Pifa21.SelfHost.Tests/Pifa21.SelfHost.Tests.csproj" />
+</Solution>

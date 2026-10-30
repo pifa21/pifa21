@@ -1,0 +1,8 @@
+**/bin/
+**/obj/
+**/signer-data/
+Pifa21.SelfHost.Tests/
+Pifa21.SelfHost.Launcher/
+linux/
+Pifa21.SelfHost.Client/
+Pifa21.SelfHost.Gui/

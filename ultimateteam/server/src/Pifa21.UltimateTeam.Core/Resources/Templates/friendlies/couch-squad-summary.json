@@ -1,0 +1,12 @@
+{
+  "squadId": "{{squadId}}",
+  "squadName": "{{squadName}}",
+  "clubAbbr": "{{clubAbbr}}",
+  "rating": "{{rating}}",
+  "attRating": "{{attRating}}",
+  "midRating": "{{midRating}}",
+  "defRating": "{{defRating}}",
+  "chemistry": "{{chemistry}}",
+  "badgeId": "{{badgeId}}",
+  "estDate": "{{estDate}}"
+}

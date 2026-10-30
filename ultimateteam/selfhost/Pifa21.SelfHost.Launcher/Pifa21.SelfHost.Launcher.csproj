@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>pifa21-play</AssemblyName>
+    <RootNamespace>Pifa21.SelfHost.Launcher</RootNamespace>
+    <!-- Windows runs it elevated (the pack edits the hosts file and FIFA's memory, as the shared launcher does). -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- A single-file publish maps its assemblies from inside the exe, which Wine 9.0 refuses ("Incorrect alignment",
+         0x8007046C, observed 2026-10-27); extracting them to disk first runs under Wine and Proton as on Windows. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pifa21.SelfHost.Client\Pifa21.SelfHost.Client.csproj" />
+  </ItemGroup>
+</Project>

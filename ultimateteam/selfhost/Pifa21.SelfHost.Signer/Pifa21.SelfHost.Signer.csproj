@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>pifa21-signer</AssemblyName>
+    <RootNamespace>Pifa21.SelfHost.Signer</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The admin page (AdminApi.cs), served from the assembly so the container needs no web root. -->
+    <EmbeddedResource Include="Admin\*" LogicalName="admin/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pifa21.SelfHost.Tests" />
+  </ItemGroup>
+</Project>

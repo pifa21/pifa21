@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PIFA 21 players</title>
+  <link rel="stylesheet" href="admin.css">
+  <script src="admin.js" defer></script>
+</head>
+<body>
+  <header>
+    <h1>PIFA 21 players</h1>
+    <div id="facts" class="facts" aria-live="polite"></div>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2>Add a player</h2>
+      <form id="add" autocomplete="off">
+        <label><span>Discord id</span>
+          <input name="discordId" inputmode="numeric" pattern="[0-9]{5,32}" required placeholder="123456789012345678">
+        </label>
+        <label><span>Name <span class="hint">(optional; names their club)</span></span>
+          <input name="name" maxlength="128" placeholder="Alice">
+        </label>
+        <label class="check">
+          <input type="checkbox" name="withKey" checked>
+          <span>Give them a key <span class="hint">(otherwise they sign in with Discord)</span></span>
+        </label>
+        <button type="submit" class="primary">Add player</button>
+      </form>
+      <p class="hint">In Discord, turn on Developer Mode, then right-click a user and choose Copy User ID.</p>
+    </section>
+
+    <section class="card">
+      <div class="title-row">
+        <h2>Players <span id="count" class="count"></span></h2>
+        <input id="filter" type="search" placeholder="Filter" aria-label="Filter players">
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Discord id</th><th>Added</th><th>Discord sign-ins</th><th class="actions-head">Actions</th></tr></thead>
+          <tbody id="players"></tbody>
+        </table>
+      </div>
+      <p id="empty" class="empty" hidden>No players yet. Add one above.</p>
+    </section>
+
+    <section id="others-card" class="card" hidden>
+      <h2>Signed in, not on the list</h2>
+      <p class="hint">Discord access is “any”: these accounts signed in without being added. The server’s play roles decide whether they can play.</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Name</th><th>Discord id</th><th>Discord sign-ins</th><th class="actions-head">Actions</th></tr></thead>
+          <tbody id="others"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <dialog id="key-dialog">
+    <h2 id="key-title">Player key</h2>
+    <p>Send this key to the player privately. It is shown <strong>only now</strong>; if it is lost, issue a new one.</p>
+    <div class="key-row">
+      <code id="key-value"></code>
+      <button id="key-copy" type="button">Copy</button>
+    </div>
+    <p class="hint">In the launcher: Use a key… (or <code>pifa21-play setup --key …</code>).</p>
+    <form method="dialog"><button class="primary">Done</button></form>
+  </dialog>
+</body>
+</html>

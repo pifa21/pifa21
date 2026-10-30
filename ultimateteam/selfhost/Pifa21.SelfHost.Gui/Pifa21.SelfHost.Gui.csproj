@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- PIFA21Play.exe: the Windows GUI over the same launch flow as pifa21-play (Pifa21.SelfHost.Client). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <!-- Builds from Linux too (CI-free release builds and the sandbox); it still only runs on Windows or under Wine. -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>PIFA21Play</AssemblyName>
+    <RootNamespace>Pifa21.SelfHost.Gui</RootNamespace>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <!-- Elevated like the console launcher: the client pack edits the hosts file and FIFA's memory. -->
+    <ApplicationManifest>..\Pifa21.SelfHost.Launcher\app.manifest</ApplicationManifest>
+    <!-- See the console launcher: a single-file bundle must extract to disk to start under Wine. -->
+    <IncludeAllContentForSelfExtract>true</IncludeAllContentForSelfExtract>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pifa21.SelfHost.Client\Pifa21.SelfHost.Client.csproj" />
+  </ItemGroup>
+</Project>

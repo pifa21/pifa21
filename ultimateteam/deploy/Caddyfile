@@ -1,0 +1,21 @@
+# The public HTTPS front of PIFA 21's launcher API (compose service "caddy", host network), with an automatic
+# Let's Encrypt certificate for LAUNCHER_DOMAIN. Only the launcher routes are forwarded; the operator panel
+# (127.0.0.1:18448) and every game port stay unpublished here.
+# LAUNCHER_ALIASES (space-separated, optional) adds backup names for players whose ISP blocks LAUNCHER_DOMAIN; only
+# list names whose DNS you control.
+# /signer/* reaches the self-host launch signer (selfhost/, compose profile "signer") on loopback 18449; with the
+# signer off it answers 502.
+{$LAUNCHER_DOMAIN} {$LAUNCHER_ALIASES} {
+	encode gzip
+	@launcher path /client/* /api/v1/launch/*
+	handle @launcher {
+		reverse_proxy 127.0.0.1:18447
+	}
+	@signer path /signer/*
+	handle @signer {
+		reverse_proxy 127.0.0.1:18449
+	}
+	handle {
+		respond 404
+	}
+}
