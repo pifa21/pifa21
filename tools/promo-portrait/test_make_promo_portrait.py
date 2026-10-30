@@ -1,0 +1,60 @@
+"""Checks the promo portrait converter: the DDS header matches the bundled 220 x 256 portraits byte for byte, Pillow decodes the
+result, nothing shows below y 241, edge colours survive, and EA's own portrait reads as EA-like. Run: python test_make_promo_portrait.py
+"""
+import tempfile
+from pathlib import Path
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+import make_promo_portrait as mpp
+
+HEADS = mpp.INSTALL_DIR
+EA_REFERENCE = mpp.ROOT / "ultimateteam" / "panel-assets" / "dynamic" / "p84053744.png"
+
+
+def synthetic():
+    """A red 'player' at the template's size: head at the top right of centre, body below, transparent elsewhere."""
+    image = Image.new("RGBA", (880, 1024), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    draw.ellipse((386, 8, 654, 330), fill=(200, 30, 30, 255))      # head: x 96-164, from y 2 in game pixels
+    draw.rectangle((200, 330, 840, 1024), fill=(200, 30, 30, 255))  # body to the bottom, which the fade must clear
+    return image
+
+
+def main():
+    with tempfile.TemporaryDirectory() as folder:
+        folder = Path(folder)
+        source = folder / "synthetic.png"
+        synthetic().save(source)
+        dds, png, measured = mpp.convert(source, "999000001", folder)
+
+        data = dds.read_bytes()
+        # The header of EA's own portrait (p167984358, Bruno's TOTY art). The other bundled ones were written by ImageMagick
+        # (mip count 1, caps 0x1000, its name in the reserved words) and differ only there.
+        ea_header = (HEADS / "p167984358.dds").read_bytes()[:128]
+        assert data[:128] == ea_header, "DDS header differs from EA's own 220 x 256 portrait"
+        # 128-byte header and 55 x 64 blocks of 16 bytes, like the five ImageMagick ones (EA's file adds 8 zero bytes).
+        assert len(data) == 128 + 56320
+        assert all(reference.stat().st_size in (len(data), len(data) + 8) for reference in HEADS.glob("p*.dds"))
+
+        decoded = np.asarray(Image.open(png))
+        assert decoded.shape == (256, 220, 4)
+        assert decoded[241:, :, 3].max() == 0, "something shows below y 241"
+        assert decoded[100, 130, 3] == 255 and decoded[100, 130, 0] > 180, "the head lost its colour"
+        # Edge texels keep the subject's colour, not black, so no dark fringe.
+        edge = decoded[(decoded[..., 3] > 0) & (decoded[..., 3] < 200)]
+        assert edge.size and edge[:, 0].mean() > 150, "edges darkened"
+        assert measured["top of the hair, y"] <= 3 and 125 <= measured["head centre, x"] <= 135, measured
+
+        if EA_REFERENCE.exists():
+            # EA's own art (485 x 567, the same shape) must read as EA-like.
+            _, _, ea = mpp.convert(EA_REFERENCE, "999000002", folder)
+            low, high = mpp.EA_RANGES["head centre, x"][:2]
+            assert low - 8 <= ea["head centre, x"] <= high + 8, ea
+            print("EA reference framing:", {k: round(v) for k, v in ea.items()})
+    print("OK: header matches the bundled portraits, fade clears below y 241, edges keep their colour, framing measured")
+
+
+if __name__ == "__main__":
+    main()
