@@ -1,6 +1,8 @@
 using System.Text.Json.Nodes;
 using Pifa21.UltimateTeam.Core.Data.Repositories;
+using Pifa21.UltimateTeam.Core.Catalog;
 using Pifa21.UltimateTeam.Core.Helpers.Json;
+using Pifa21.UltimateTeam.Core.Items;
 using Xunit;
 
 namespace Pifa21.UltimateTeam.Tests.Api;
@@ -121,7 +123,10 @@ public sealed class StorePackMechanicsTests
     public void TheIdentityPackHoldsCosmeticsTheClubDoesNotOwn()
     {
         using var rt = Create();
-        var defaults = rt.Game.Rules.Club.RenderedDefaultActiveItems(1).Select(item => item.Int("resourceId")).ToHashSet();
+        var venues = rt.Game.Rules.Club.Venues;
+        // The default stadium card shows the starter FUT Stadium's own card, so that card is a default too.
+        var defaults = rt.Game.Rules.Club.RenderedDefaultActiveItems(1).Select(item => item.Int("resourceId"))
+            .Append(6_200_000 + venues.DefaultVenueId).ToHashSet();
 
         var first = Buy(rt, 97);
 
@@ -135,7 +140,8 @@ public sealed class StorePackMechanicsTests
         {
             Assert.Equal(6_200_000 + item.Int("assetId"), item.Int("resourceId"));
             Assert.Equal($"StadiumName_{item.Int("assetId")}", item.Text("name"));
-            Assert.Equal(83, item.Int("rating"));
+            // Stadium cards are rated 83, except the FUT Stadium tiers, which carry their own (venues.futStadiumCards).
+            Assert.Equal(venues.FutStadiumCards.GetValueOrDefault(item.Int("assetId"))?.Rating ?? 83, item.Int("rating"));
         });
         Assert.All(first.Where(item => item.Text("itemType") == "ball"), item => Assert.Equal(8_120_000 + item.Int("assetId"), item.Int("resourceId")));
         Assert.All(first.Where(item => item.Text("itemType") == "custom"), item => Assert.Equal($"TeamName_Abbr15_{item.Int("teamid")}", item.Text("name")));
@@ -147,6 +153,28 @@ public sealed class StorePackMechanicsTests
         }).ToArray()) });
         var second = Buy(rt, 97);
         Assert.Empty(second.Select(item => item.Int("resourceId")).Intersect(first.Select(item => item.Int("resourceId"))));
+    }
+
+    /// <summary>
+    /// The identity pack never draws the club's default stadium card, the starter FUT Stadium's own card (drawn, it hid the club's
+    /// default card from the stadium picker). The club owns every other stadium card but two, so without that rule the default card
+    /// would be one of exactly the three it has not got, and drawn.
+    /// </summary>
+    [Fact]
+    public void TheIdentityPackNeverDrawsTheClubsDefaultStadiumCard()
+    {
+        using var rt = Create();
+        var starter = 6_200_000 + rt.Game.Rules.Club.Venues.DefaultVenueId;
+        var pool = rt.Game.Live.Current.Drops.Pool(NonPlayerDropTable.Stadium);
+        Assert.Contains(pool, drop => drop.Resource == starter);
+        var store = rt.Game.Store();
+        foreach (var drop in pool.Where(drop => drop.Resource != starter).Skip(2))
+            store.SaveItem(ItemFactory.ClubCosmeticItem(drop.Kind, store.NextItemId(), rt.Game.NowSeconds, drop.Resource, drop.Asset, "free", "club",
+                drop.Name, drop.Rating, drop.Rareflag, rt.Game.Rules.Club.DefaultStadiumCapacity)!);
+
+        var stadiums = Buy(rt, 97).Where(item => item.Text("itemType") == "stadium").ToList();
+        Assert.Equal(3, stadiums.Count);
+        Assert.DoesNotContain(stadiums, item => item.Int("resourceId") == starter);
     }
 
     private static List<JsonObject> OpenOwned(TestRuntime rt, long packId)
