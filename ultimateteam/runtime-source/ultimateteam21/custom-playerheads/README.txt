@@ -15,6 +15,15 @@ The developers' Pro cards (rules/cards.json aquaProCards, migration 066):
   Horizzon  99 Bruno Fernandes       p167984358.dds  (his FIFA 21 TOTY art, 201538790)
   Atlaz     99 Bas Dost              p167961228.dds
 
+Other custom cards:
+
+  Flashback  Jakub Błaszczykowski    p16942210.dds   (2026-10-30, framed larger than EA's
+             median on purpose: head about 1.35x, top of the hair cropped by 4 px)
+
+A head uploaded in the panel's card editor and selected for a card is served
+before a file here (ContentCache.GetPlayerHeadAsync), so a card whose portrait
+lives here must have no uploaded head selected.
+
 Format: DDS, DXT5 (BC3) with transparency, one mip, 220x256 like EA's own
 dynamic heads. Frame them by the face, like Bruno's TOTY art (p167984358):
 crown about 4-9 px below the top, eye line near y 44-50, face centre near
