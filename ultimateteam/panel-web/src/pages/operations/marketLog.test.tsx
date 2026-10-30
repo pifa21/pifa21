@@ -11,7 +11,8 @@ afterEach(() => vi.unstubAllGlobals());
 const seller = (target: number, environmentTarget: number | null = null) => ({
   hours: 24, switch: { target, maxTarget: 200000, environmentTarget, effectiveTarget: environmentTarget ?? target },
   listings: { active: target ? 1200 : 0, withBids: 3, bidders: 2, coinsInBids: 4500, playerActive: 7, aiLed: 40 },
-  coins: { aiSales: 4, aiSaleCoins: 20000, playerSales: 2, taxCoins: 150, destroyed: 20150, created: 0 },
+  coins: { aiSales: 4, aiSaleCoins: 20000, playerSales: 2, taxCoins: 150, destroyed: 20150, aiBuys: 0, created: 0 },
+  buyers: { dailyCoinCap: 0, clubDailyCoinCap: 100000 },
 });
 
 function stub(state: { target: number; environmentTarget?: number | null }) {
@@ -37,6 +38,7 @@ it('switches the AI seller on at the target typed and shows the coins the market
   expect(section.getByText(/^Off:/)).toBeTruthy();
   expect(section.getByText('20,150')).toBeTruthy();
   expect(section.getByText('40')).toBeTruthy();
+  expect(section.getByText(/AI buyers are off/)).toBeTruthy();
   const input = section.getByLabelText('Listings to keep');
   expect((input as HTMLInputElement).value).toBe('200000');
   fireEvent.change(input, { target: { value: '250000' } });

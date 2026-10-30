@@ -644,8 +644,16 @@ millions of listings.
       and the watchlist's outbid state and count; a player answering it pays only their own bid. An AI-won listing ends
       expired and is purged like an unbid one once unwatched. These values are defaults chosen when building it, not
       owner decisions. Not checked in FIFA: how the outbid state and a lost auction look in the client.
-- [ ] AI buyers for player listings priced near value, so players can sell; bound coin creation, since AI sellers
-      receive nothing but AI buyers pay players.
+- [x] AI buyers for player listings priced near value, so players can sell; bound coin creation, since AI sellers
+      receive nothing but AI buyers pay players (built 2026-10-29, migration 184; **off until the owner sets
+      `aiBuyers.dailyCoinCap`**). They buy a player's listing at Buy Now once it has been up 3 minutes, when that price is
+      at most the card's value: at or below 0.85 of it a listing sells with a 60% chance each hour, falling to none at
+      1.0. The seller receives the price less the tax from no club, so these are the coins the market creates:
+      `dailyCoinCap` a UTC day across the server and `clubDailyCoinCap` (100,000) to one club. The card leaves the game and
+      a player's bid on it is refunded; the trade is logged with no buyer (migration 184), Market log names it "AI buyer"
+      and never flags it as a coin transfer, and its AI seller section shows the coins created. Open for the owner: the
+      two caps, and whether 0.85-1.0 of value is the right band. Players could farm coins by opening packs and listing
+      every card at value, which is why the caps exist; quick sell pays far less.
 - [ ] Price movement: let fair values follow real sales and promo timing instead of a fixed table.
 - [x] Panel: AI listing count, bids, coins created and destroyed, and an off switch, in the existing market log (built
       2026-10-29). Market log's AI seller section (`GET`/`POST market-log/ai`) shows its active listings, those with a bid,

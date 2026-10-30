@@ -227,5 +227,6 @@
     <EmbeddedResource Include="../../database-setup/migrations/181-pifa-champions-objective-text.sql" LogicalName="DatabaseSetup/migrations/181-pifa-champions-objective-text.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/182-ai-market-scale.sql" LogicalName="DatabaseSetup/migrations/182-ai-market-scale.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/183-ai-bidders.sql" LogicalName="DatabaseSetup/migrations/183-ai-bidders.sql" />
+    <EmbeddedResource Include="../../database-setup/migrations/184-ai-buyers.sql" LogicalName="DatabaseSetup/migrations/184-ai-buyers.sql" />
   </ItemGroup>
 </Project>

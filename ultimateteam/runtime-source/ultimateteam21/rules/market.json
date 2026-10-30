@@ -96,6 +96,17 @@
     "maxBidsPerPass": 400
   },
 
+  "_aiBuyersComment": "AI buyers (2026-10-29), off by default: they buy players' listings at Buy Now when it is priced near the card's value, so a player can sell without another player online. They are the one part of the market that creates coins: the seller receives the price less the tax (sellerTaxPercent), paid by no club. dailyCoinCap bounds the coins they pay out a UTC day across the server (0 switches them off) and clubDailyCoinCap what one club receives from them a day. They buy only a listing that has been up minListedSeconds, whose Buy Now is at most maxPriceFactor times the card's fair value: one at or below fullChanceFactor sells with a chance of buyChancePerHour each hour, falling to none at maxPriceFactor. A player's bid on it is refunded. At most maxBuysPerPass a maintenance pass. The values are defaults chosen when building it, not owner decisions; dailyCoinCap stays 0 until the owner sets it.",
+  "aiBuyers": {
+    "dailyCoinCap": 0,
+    "clubDailyCoinCap": 100000,
+    "maxPriceFactor": 1.0,
+    "fullChanceFactor": 0.85,
+    "buyChancePerHour": 0.6,
+    "minListedSeconds": 180,
+    "maxBuysPerPass": 100
+  },
+
   "_listingsComment": "Player listing durations are clamped to these bounds; searches and watchlists page with these defaults and limits. A search counts its matches only up to searchTotalLimit (or one past the page it returns), so a search over the whole market stays cheap. durations are FUT's listing durations (1, 3, 6 and 12 hours, 1 and 3 days): Re-list All gives a listing from before migration 057, which stored no duration, the longest that fits its times. bidExtensionSeconds: a bid with less time left than this puts the clock back to it, like retail FUT.",
   "listings": {
     "defaultDurationSeconds": 3600,

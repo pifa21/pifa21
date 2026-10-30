@@ -54,7 +54,7 @@ public sealed class MarketException : Exception
 public sealed record MarketCounters(int ActiveListings, int TradePileCount, int Selling, int Sold, int WatchCount, int Outbid, int Winning);
 
 /// <summary>One attempt to own and maintain the shared market.</summary>
-public sealed record MarketMaintenanceRun(bool Acquired, int Expired, int Seeded, int Purged = 0, int AiBids = 0);
+public sealed record MarketMaintenanceRun(bool Acquired, int Expired, int Seeded, int Purged = 0, int AiBids = 0, int AiBuys = 0);
 
 /// <summary>
 /// The transfer market every player on the server shares. Listings live in PostgreSQL; each card
@@ -908,6 +908,78 @@ public sealed class SharedMarketService
         return bids.Count;
     }
 
+    /// <summary>
+    /// The AI buyers' pass (rules/market.json aiBuyers), while the caller owns the market lock and transaction: players' listings
+    /// priced near the card's value sell at Buy Now with a chance that grows the cheaper they are. The seller receives the price less
+    /// the tax, paid by no club, so these are the coins the market creates: never more than dailyCoinCap a UTC day, nor
+    /// clubDailyCoinCap to one club. The card leaves the game, and a player's bid on it is refunded.
+    /// </summary>
+    private async ValueTask<int> AiBuyLockedAsync(IUnitOfWork uow, long now)
+    {
+        var buyers = Rules.AiBuyers;
+        if (!buyers.Enabled)
+        {
+            return 0;
+        }
+        var day = now - now % 86400;
+        var paid = await uow.AiBuyerPayoutsSinceAsync(day);
+        var left = buyers.DailyCoinCap - paid.Values.Sum();
+        if (left <= 0)
+        {
+            return 0;
+        }
+        var candidates = await uow.AiBuyCandidatesAsync(now - buyers.MinListedSeconds, now, AiBuyScanLimit);
+        var random = GameRandom.Shared;
+        var chosen = new List<(MarketListing Listing, long Proceeds)>();
+        foreach (var listing in candidates)
+        {
+            if (chosen.Count >= buyers.MaxBuysPerPass || listing.SellerClubId is not { } seller || Game.Players.Find(listing.ResourceId) is not { } meta)
+            {
+                continue;
+            }
+            var value = Rules.FairValueFor(listing.ResourceId, meta.Rating, meta.Rareflag, meta.IsSpecial);
+            if (value <= 0 || random.NextDouble() >= buyers.ChanceFor(listing.BuyNow / (double)value, Rules.MaintenanceIntervalSeconds))
+            {
+                continue;
+            }
+            var proceeds = Rules.SellerProceeds(listing.BuyNow);
+            if (proceeds > left || paid.GetValueOrDefault(seller) + proceeds > buyers.ClubDailyCoinCap)
+            {
+                continue;
+            }
+            left -= proceeds;
+            paid[seller] = paid.GetValueOrDefault(seller) + proceeds;
+            chosen.Add((listing, proceeds));
+        }
+        // Sellers and any bidders being refunded in ascending id order, then the sellers' cards, after the listings.
+        await LockSettlementAsync(uow, chosen.Select(choice => choice.Listing).ToList(), buyerClubId: null);
+        var sold = 0;
+        foreach (var (listing, proceeds) in chosen)
+        {
+            var seller = listing.SellerClubId!.Value;
+            if (await uow.ItemOfAsync(seller, listing.SellerItemId ?? 0, forUpdate: true) is null)
+            {
+                continue;
+            }
+            if (listing.BidderClubId is { } bidder && listing.CurrentBid > 0)
+            {
+                await uow.AddCreditsToAsync(bidder, listing.CurrentBid);
+            }
+            await uow.AddCreditsToAsync(seller, proceeds);
+            await uow.DeleteItemOfAsync(seller, listing.SellerItemId ?? 0);
+            if (!await uow.CloseMarketListingAsync(listing.TradeId, listing.BuyNow, null, now))
+            {
+                throw MarketException.TradeClosed();
+            }
+            await uow.LogMarketTradeAsync(listing.TradeId, MarketSale.BuyNow, proceeds);
+            sold++;
+        }
+        return sold;
+    }
+
+    /// <summary>The most players' listings one AI buyers' pass reads.</summary>
+    private const int AiBuyScanLimit = 5_000;
+
     /// <summary>The most AI listings in their bidding window one pass reads.</summary>
     private const int AiBidScanLimit = 20_000;
 
@@ -942,11 +1014,12 @@ public sealed class SharedMarketService
             }
             var expired = await ExpireDueLockedAsync(uow, Now);
             var bids = await AiBidLockedAsync(uow, Now);
+            var bought = await AiBuyLockedAsync(uow, Now);
             var ai = Rules.AiListings;
             var target = Math.Clamp(Game.Config.Switches.MarketTarget ?? ai.Target, 0, ai.MaxTarget);
             var seeded = target > 0 ? await SeedAiListingsLockedAsync(uow, target) : 0;
             var purged = await uow.PurgeFinishedAiListingsAsync(Now - ai.PurgeAfterSeconds, ai.PurgePerPass);
-            return new MarketMaintenanceRun(true, expired, seeded, purged, bids);
+            return new MarketMaintenanceRun(true, expired, seeded, purged, bids, bought);
         }, cancellationToken);
     }
 

@@ -44,13 +44,16 @@ public sealed partial class OperatorPanel
                 (SELECT count(*) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NULL),
                 (SELECT coalesce(sum(price), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NULL),
                 (SELECT count(*) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NOT NULL),
-                (SELECT coalesce(sum(price - seller_proceeds), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NOT NULL)
+                (SELECT coalesce(sum(price - seller_proceeds), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NOT NULL),
+                (SELECT count(*) FROM ultimateteam.market_trades WHERE sold_at > @since AND buyer_club_id IS NULL),
+                (SELECT coalesce(sum(seller_proceeds), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND buyer_club_id IS NULL)
             FROM ultimateteam.market_listings WHERE state = 'active'
-            """, reader => Enumerable.Range(0, 10).Select(reader.GetInt64).ToArray(), ("since", since)), cancellationToken)).Single();
+            """, reader => Enumerable.Range(0, 12).Select(reader.GetInt64).ToArray(), ("since", since)), cancellationToken)).Single();
         return new
         {
             hours,
             // The environment variable, when set, wins over the rule (FeatureSwitches.MarketTarget), so the panel cannot switch it.
+            buyers = new { dailyCoinCap = game.Live.Current.Rules.Market.AiBuyers.DailyCoinCap, clubDailyCoinCap = game.Live.Current.Rules.Market.AiBuyers.ClubDailyCoinCap },
             @switch = new
             {
                 target = ai.Target, maxTarget = ai.MaxTarget, environmentTarget = configured,
@@ -62,8 +65,8 @@ public sealed partial class OperatorPanel
             {
                 // AI sellers receive nothing, so a sale's whole price leaves the economy; a player sale loses its tax.
                 aiSales = row[6], aiSaleCoins = row[7], playerSales = row[8], taxCoins = row[9], destroyed = row[7] + row[9],
-                // Nothing on the market pays out coins that no club paid in yet: AI buyers are not built (todo.md).
-                created = 0L,
+                // AI buyers (market.json aiBuyers) pay sellers from no club: the market's one source of new coins.
+                aiBuys = row[10], created = row[11],
             },
         };
     }

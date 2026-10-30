@@ -250,6 +250,49 @@ public sealed class AiBidderRules : IJsonOnDeserialized
     }
 }
 
+/// <summary>
+/// rules/market.json aiBuyers: AI buyers of players' listings priced near value, the market's one source of new coins, bounded a
+/// UTC day server-wide and per club (see its _aiBuyersComment).
+/// </summary>
+public sealed class AiBuyerRules : IJsonOnDeserialized
+{
+    public required long DailyCoinCap { get; set; }
+    public required long ClubDailyCoinCap { get; set; }
+    public required double MaxPriceFactor { get; set; }
+    public required double FullChanceFactor { get; set; }
+    public required double BuyChancePerHour { get; set; }
+    public required long MinListedSeconds { get; set; }
+    public required int MaxBuysPerPass { get; set; }
+
+    /// <summary>Whether AI buyers act at all.</summary>
+    public bool Enabled => DailyCoinCap > 0 && ClubDailyCoinCap > 0 && MaxBuysPerPass > 0 && BuyChancePerHour > 0;
+
+    /// <summary>
+    /// The chance an AI buyer takes a listing in one pass of <paramref name="passSeconds"/>, with its Buy Now at
+    /// <paramref name="priceFactor"/> times the card's value: the hourly chance at or below fullChanceFactor, falling to 0 at
+    /// maxPriceFactor.
+    /// </summary>
+    public double ChanceFor(double priceFactor, long passSeconds)
+    {
+        if (!(priceFactor <= MaxPriceFactor))
+        {
+            return 0;
+        }
+        var scale = priceFactor <= FullChanceFactor ? 1 : (MaxPriceFactor - priceFactor) / (MaxPriceFactor - FullChanceFactor);
+        var hourly = BuyChancePerHour * scale;
+        return 1 - Math.Pow(1 - hourly, passSeconds / 3600.0);
+    }
+
+    public void OnDeserialized()
+    {
+        if (DailyCoinCap < 0 || ClubDailyCoinCap < 0 || MinListedSeconds < 0 || MaxBuysPerPass < 0 || !(BuyChancePerHour is >= 0 and <= 1)
+            || !(FullChanceFactor > 0) || !(FullChanceFactor < MaxPriceFactor) || !double.IsFinite(MaxPriceFactor))
+        {
+            throw new InvalidDataException("rules/market.json aiBuyers needs nonnegative caps, minListedSeconds and maxBuysPerPass, buyChancePerHour from 0 to 1, and 0 < fullChanceFactor < maxPriceFactor.");
+        }
+    }
+}
+
 public sealed class ListingRules
 {
     public required long DefaultDurationSeconds { get; set; }
@@ -287,6 +330,7 @@ public sealed class MarketRules
     public required FairValueRules FairValue { get; set; }
     public required AiListingRules AiListings { get; set; }
     public required AiBidderRules AiBidders { get; set; }
+    public required AiBuyerRules AiBuyers { get; set; }
     public required ListingRules Listings { get; set; }
 
     /// <summary>The share of a sale's price the seller does not receive: coins deleted from the economy (PLAN 4.1).</summary>
