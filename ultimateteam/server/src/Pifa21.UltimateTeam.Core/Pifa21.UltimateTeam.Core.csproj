@@ -228,5 +228,6 @@
     <EmbeddedResource Include="../../database-setup/migrations/182-ai-market-scale.sql" LogicalName="DatabaseSetup/migrations/182-ai-market-scale.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/183-ai-bidders.sql" LogicalName="DatabaseSetup/migrations/183-ai-bidders.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/184-ai-buyers.sql" LogicalName="DatabaseSetup/migrations/184-ai-buyers.sql" />
+    <EmbeddedResource Include="../../database-setup/migrations/185-sqbt-442-sides.sql" LogicalName="DatabaseSetup/migrations/185-sqbt-442-sides.sql" />
   </ItemGroup>
 </Project>

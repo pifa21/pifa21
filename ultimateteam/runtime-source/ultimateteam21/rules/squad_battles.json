@@ -31,11 +31,11 @@
   "formation": "f442",
   "fiveStarFromRating": 83,
 
-  "_squadComment": "Positions accepted by each of the 23 slots of a generated 4-4-2 squad (11 starters, 12 substitutes). Only base cards (rareflag 0 or 1) rated at least candidateMinRating are used: promo ids make the pre-match flow wait forever on unavailable player heads.",
+  "_squadComment": "Positions accepted by each of the 23 slots of a generated 4-4-2 squad (11 starters, 12 substitutes). The starters follow FIFA's own f442 slot order (chemistry.json: GK, RB, RCB, LCB, LB, RM, RCM, LCM, LM, RS, LS), right side first; until migration 185 the full-backs and wide midfielders were the other way round. Only base cards (rareflag 0 or 1) rated at least candidateMinRating are used: promo ids make the pre-match flow wait forever on unavailable player heads.",
   "slotPositions": [
-    ["GK"], ["LB", "LWB"], ["CB"], ["CB"], ["RB", "RWB"],
-    ["LM", "LW"], ["CM", "CDM", "CAM"], ["CM", "CAM", "CDM"],
-    ["RM", "RW"], ["ST", "CF"], ["ST", "CF"],
+    ["GK"], ["RB", "RWB"], ["CB"], ["CB"], ["LB", "LWB"],
+    ["RM", "RW"], ["CM", "CDM", "CAM"], ["CM", "CAM", "CDM"],
+    ["LM", "LW"], ["ST", "CF"], ["ST", "CF"],
     ["GK"], ["LB", "LWB"], ["CB"], ["RB", "RWB"],
     ["LM", "LW"], ["CM", "CAM", "CDM"], ["RM", "RW"],
     ["CAM", "CM", "CF"], ["CDM", "CM"], ["LW", "LM"],
