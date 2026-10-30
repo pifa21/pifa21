@@ -45,9 +45,9 @@ public sealed class MarketMaintenanceJob
             // interval and the file log is not yet size-bounded (AUD-OPS-001).
             if (result.Acquired)
             {
-                _log.Log(result.Expired > 0 || result.Seeded > 0 || result.Purged > 0 || result.AiBids > 0 ? LogLevel.Information : LogLevel.Debug,
-                    "MARKET_MAINTENANCE durationMs={Duration} expired={Expired} seeded={Seeded} purged={Purged} aiBids={AiBids}",
-                    timer.ElapsedMilliseconds, result.Expired, result.Seeded, result.Purged, result.AiBids);
+                _log.Log(result.Expired > 0 || result.Seeded > 0 || result.Purged > 0 || result.AiBids > 0 || result.AiBuys > 0 ? LogLevel.Information : LogLevel.Debug,
+                    "MARKET_MAINTENANCE durationMs={Duration} expired={Expired} seeded={Seeded} purged={Purged} aiBids={AiBids} aiBuys={AiBuys}",
+                    timer.ElapsedMilliseconds, result.Expired, result.Seeded, result.Purged, result.AiBids, result.AiBuys);
             }
             else
             {

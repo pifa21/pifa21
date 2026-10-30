@@ -502,8 +502,28 @@ public static class RelationalMarketRepository
             ORDER BY l.end_time, l.market_listing_id LIMIT @limit FOR UPDATE OF l
             """, ("now", now), ("until", until), ("limit", limit));
 
-    /// <summary>Closes an active listing as sold. False when it was no longer active.</summary>
-    public static async ValueTask<bool> CloseMarketListingAsync(IUnitOfWork work, long tradeId, long price, long buyerClubId, long now) =>
+    /// <summary>
+    /// Players' active listings with a Buy Now, listed by <paramref name="listedBy"/> and not yet due, locked, for the AI buyers'
+    /// pass (at most <paramref name="limit"/>, oldest first).
+    /// </summary>
+    public static ValueTask<List<MarketListing>> AiBuyCandidatesAsync(IUnitOfWork work, long listedBy, long now, int limit) =>
+        ListingsAsync(work, $"""
+            -- query: market.ai.buy-candidates
+            SELECT {ListingColumns}
+            WHERE l.kind = 'player' AND l.state = 'active' AND l.buy_now > 0 AND l.created_at <= @listed AND l.end_time > @now
+            ORDER BY l.market_listing_id LIMIT @limit FOR UPDATE OF l
+            """, ("listed", listedBy), ("now", now), ("limit", limit));
+
+    /// <summary>The coins AI buyers paid sellers since <paramref name="since"/>, by seller club.</summary>
+    public static async ValueTask<Dictionary<long, long>> AiBuyerPayoutsSinceAsync(IUnitOfWork work, long since) =>
+        (await work.QueryAsync("""
+            -- query: market.ai.buyer-payouts
+            SELECT seller_club_id, sum(seller_proceeds) FROM ultimateteam.market_trades
+            WHERE buyer_club_id IS NULL AND seller_club_id IS NOT NULL AND sold_at >= @since GROUP BY seller_club_id
+            """, row => (Club: row.GetInt64(0), Coins: row.GetInt64(1)), ("since", since))).ToDictionary(row => row.Club, row => row.Coins);
+
+    /// <summary>Closes an active listing as sold; a null buyer is an AI buyer (rules/market.json aiBuyers). False when it was no longer active.</summary>
+    public static async ValueTask<bool> CloseMarketListingAsync(IUnitOfWork work, long tradeId, long price, long? buyerClubId, long now) =>
         await work.ExecuteAsync("""
             UPDATE ultimateteam.market_listings SET state = 'closed', current_bid = @price, bidder_club_id = @buyer, sold_price = @price, end_time = @now
             WHERE market_listing_id = @trade AND state = 'active'
@@ -520,7 +540,7 @@ public static class RelationalMarketRepository
                 rating, rareflag, price, seller_proceeds, starting_bid, buy_now, listed_at)
             SELECT market_listing_id, end_time, @sale, seller_club_id, seller_name, bidder_club_id, definition_id, resource_id,
                 rating, rareflag, sold_price, @proceeds, starting_bid, buy_now, created_at
-            FROM ultimateteam.market_listings WHERE market_listing_id = @trade AND state = 'closed' AND bidder_club_id IS NOT NULL
+            FROM ultimateteam.market_listings WHERE market_listing_id = @trade AND state = 'closed' AND (bidder_club_id IS NOT NULL OR kind = 'player')
             ON CONFLICT (trade_id) DO NOTHING
             """, ("trade", tradeId), ("sale", sale), ("proceeds", sellerProceeds));
 

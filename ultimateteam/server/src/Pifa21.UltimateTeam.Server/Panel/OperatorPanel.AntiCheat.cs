@@ -123,7 +123,7 @@ public sealed partial class OperatorPanel
                 WHERE t.sold_at > @since AND (@side::bigint IS NULL OR t.seller_club_id = @side::bigint OR t.buyer_club_id = @side::bigint)
                 ORDER BY t.sold_at DESC
                 """, row => new MarketTradeRow(row.GetInt64(0), row.GetInt64(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetInt64(3),
-                    row.GetString(4), row.GetInt64(5), row.GetInt64(6), row.GetInt64(7), row.IsDBNull(8) ? 0 : row.GetInt64(8), row.GetInt64(9),
+                    row.GetString(4), row.IsDBNull(5) ? null : row.GetInt64(5), row.GetInt64(6), row.GetInt64(7), row.IsDBNull(8) ? 0 : row.GetInt64(8), row.GetInt64(9),
                     row.GetInt64(10), row.GetInt64(11), row.GetInt64(12), row.GetInt64(13), row.IsDBNull(14) ? null : row.GetDouble(14),
                     row.IsDBNull(15) ? 0 : row.GetInt64(15), row.GetInt64(16)),
                 ("since", since), ("side", club));
@@ -148,7 +148,8 @@ public sealed partial class OperatorPanel
         var rows = trades.Select(trade =>
         {
             var flags = new List<string>();
-            var player = trade.SellerClubId is not null;
+            // Only a sale between two clubs can pass coins between players: not one by an AI seller or to an AI buyer.
+            var player = trade.SellerClubId is not null && trade.BuyerClubId is not null;
             if (player && trade.Median is { } median && trade.ReferenceSales >= 3)
             {
                 if (trade.Price >= MarketFlagMinimumCoins && trade.Price >= median * MarketPriceFactor) flags.Add("overpriced");
@@ -165,7 +166,8 @@ public sealed partial class OperatorPanel
             {
                 tradeId = trade.TradeId, soldAt = IsoSeconds(trade.SoldAt), sale = trade.Sale, listedForSeconds = trade.SoldAt - trade.ListedAt,
                 seller = Club(trade.SellerClubId, trade.SellerName) ?? new { id = 0L, discordId = (string?)null, personaId = (long?)null, name = trade.SellerName + " (AI)" },
-                buyer = Club(trade.BuyerClubId, $"club {trade.BuyerClubId}"),
+                // No buying club: an AI buyer (market.json aiBuyers) took it.
+                buyer = Club(trade.BuyerClubId, $"club {trade.BuyerClubId}") ?? new { id = 0L, discordId = (string?)null, personaId = (long?)null, name = "AI buyer" },
                 card = new { resourceId = trade.ResourceId, name = card?.Text("name") is { Length: > 0 } name ? name : $"item {trade.ResourceId}",
                     rating = trade.Rating, rareflag = trade.Rareflag },
                 price = trade.Price, sellerProceeds = trade.SellerProceeds, startingBid = trade.StartingBid, buyNow = trade.BuyNow,
@@ -182,7 +184,7 @@ public sealed partial class OperatorPanel
         });
     }
 
-    private sealed record MarketTradeRow(long TradeId, long SoldAt, string Sale, long? SellerClubId, string SellerName, long BuyerClubId,
+    private sealed record MarketTradeRow(long TradeId, long SoldAt, string Sale, long? SellerClubId, string SellerName, long? BuyerClubId,
         long ResourceId, long Rating, long Rareflag, long Price, long SellerProceeds, long StartingBid, long BuyNow, long ListedAt,
         double? Median, long ReferenceSales, long PairTrades);
 

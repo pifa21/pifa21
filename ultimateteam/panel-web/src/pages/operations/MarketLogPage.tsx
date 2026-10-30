@@ -26,7 +26,8 @@ interface AiSellerReply {
   hours?: number;
   switch?: { target?: number; maxTarget?: number; environmentTarget?: number | null; effectiveTarget?: number };
   listings?: { active?: number; withBids?: number; bidders?: number; coinsInBids?: number; playerActive?: number; aiLed?: number };
-  coins?: { aiSales?: number; aiSaleCoins?: number; playerSales?: number; taxCoins?: number; destroyed?: number; created?: number };
+  coins?: { aiSales?: number; aiSaleCoins?: number; playerSales?: number; taxCoins?: number; destroyed?: number; aiBuys?: number; created?: number };
+  buyers?: { dailyCoinCap?: number; clubDailyCoinCap?: number };
 }
 
 const flagText: Record<string, { label: string; title: string }> = {
@@ -78,7 +79,9 @@ function AiSeller({ hours }: { hours: number }) {
       <Stat label="Player bids" value={num(state.listings?.withBids)} hint={`${num(state.listings?.bidders)} bidding clubs, ${num(state.listings?.coinsInBids)} coins held`} />
       <Stat label="AI bidders lead" value={num(state.listings?.aiLed)} hint="Rival AI bids near the end (aiBidders); they hold no coins." />
       <Stat label="Coins removed" value={num(coins.destroyed)} hint={`${num(coins.aiSaleCoins)} paid to AI sellers (${num(coins.aiSales)} sales), ${num(coins.taxCoins)} tax on ${num(coins.playerSales)} player sales`} />
-      <Stat label="Coins created" value={num(coins.created)} hint="Nothing on the market pays out new coins yet: there are no AI buyers." />
+      <Stat label="Coins created" value={num(coins.created)} hint={state.buyers?.dailyCoinCap
+        ? `Paid by AI buyers for ${num(coins.aiBuys)} player listings; at most ${num(state.buyers.dailyCoinCap)} a day, ${num(state.buyers.clubDailyCoinCap)} to one club.`
+        : 'AI buyers are off (aiBuyers.dailyCoinCap 0), so nothing on the market pays out new coins.'} />
     </Stats>
     {!locked && <div className="logs-tools">
       <Field label="Listings to keep" hint={`1 to ${num(maxTarget)}`} error={draft != null && invalid ? `A whole number from 1 to ${num(maxTarget)}.` : null}>

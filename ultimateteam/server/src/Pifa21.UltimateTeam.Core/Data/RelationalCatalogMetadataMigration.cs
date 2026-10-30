@@ -4,7 +4,7 @@ namespace Pifa21.UltimateTeam.Core.Data;
 
 internal static class RelationalCatalogMetadataMigration
 {
-    internal const int CurrentVersion = 183;
+    internal const int CurrentVersion = 184;
     private static readonly string[] Resources =
     [
         "001-catalog-metadata.sql",
@@ -190,6 +190,7 @@ internal static class RelationalCatalogMetadataMigration
         "181-pifa-champions-objective-text.sql",
         "182-ai-market-scale.sql",
         "183-ai-bidders.sql",
+        "184-ai-buyers.sql",
     ];
 
     internal static async Task ApplyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token,

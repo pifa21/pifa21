@@ -347,16 +347,22 @@ public sealed partial class OperatorPanelTests : IDisposable
                 INSERT INTO ultimateteam.market_trades(trade_id, sold_at, sale, seller_club_id, seller_name, buyer_club_id, definition_id, resource_id,
                     rating, rareflag, price, seller_proceeds, starting_bid, buy_now, listed_at)
                 VALUES (9100, @sold, 'buyNow', NULL, 'AI', @club, 1, 158023, 80, 1, 5000, 0, 1000, 5000, @sold - 600),
-                       (9101, @sold, 'auction', 70, 'seller', @club, 1, 158023, 80, 1, 1000, 950, 150, 2000, @sold - 600)
+                       (9101, @sold, 'auction', 70, 'seller', @club, 1, 158023, 80, 1, 1000, 950, 150, 2000, @sold - 600),
+                       (9102, @sold, 'buyNow', @club, 'seller', NULL, 1, 158023, 80, 1, 3000, 2850, 1500, 3000, @sold - 5)
                 """, ("sold", uow.NowSeconds - 60), ("club", club));
         });
         var report = (await Send(setup.Panel, "GET", "/panel/api/market-log/ai")).Json!;
         Assert.Equal((40L, 1L, 1L, 1500L), (report["listings"]!["active"]!.GetValue<long>(), report["listings"]!["withBids"]!.GetValue<long>(),
             report["listings"]!["bidders"]!.GetValue<long>(), report["listings"]!["coinsInBids"]!.GetValue<long>()));
         Assert.Equal(1L, report["listings"]!["aiLed"]!.GetValue<long>());
-        Assert.Equal((1L, 5000L, 1L, 50L, 5050L, 0L), (report["coins"]!["aiSales"]!.GetValue<long>(), report["coins"]!["aiSaleCoins"]!.GetValue<long>(),
+        // A sale to an AI buyer (market.json aiBuyers) pays its seller from no club: coins created, not removed beyond its tax.
+        Assert.Equal((1L, 5000L, 2L, 200L, 5200L, 1L, 2850L), (report["coins"]!["aiSales"]!.GetValue<long>(), report["coins"]!["aiSaleCoins"]!.GetValue<long>(),
             report["coins"]!["playerSales"]!.GetValue<long>(), report["coins"]!["taxCoins"]!.GetValue<long>(),
-            report["coins"]!["destroyed"]!.GetValue<long>(), report["coins"]!["created"]!.GetValue<long>()));
+            report["coins"]!["destroyed"]!.GetValue<long>(), report["coins"]!["aiBuys"]!.GetValue<long>(), report["coins"]!["created"]!.GetValue<long>()));
+        // Market log names the AI buyer, and a sale to it is no coin transfer between players: never flagged, even bought in seconds.
+        var sale = (await Send(setup.Panel, "GET", "/panel/api/market-log")).Json!["trades"]!.AsArray().Single(row => row!["tradeId"]!.GetValue<long>() == 9102)!;
+        Assert.Equal("AI buyer", sale["buyer"]!["name"]!.GetValue<string>());
+        Assert.Empty(sale["flags"]!.AsArray());
 
         foreach (var refused in new[] { "{}", $"{{\"target\":{maxTarget + 1}}}", "{\"target\":-1}", "{\"target\":10,\"endUnbid\":true}" })
             Assert.Equal(400, (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", refused)).Status);
