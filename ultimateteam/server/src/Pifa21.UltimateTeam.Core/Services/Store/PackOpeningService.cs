@@ -328,6 +328,13 @@ public sealed partial class PackOpeningService
     private async ValueTask<JsonObject> CreateIdentityPackAsync(IUnitOfWork uow, long packId, JsonObject counts)
     {
         var defaults = Game.Rules.Club.RenderedDefaultActiveItems(uow.ClubId).Select(item => item.Int("resourceId")).ToHashSet();
+        // The default stadium card wears the starter FUT Stadium's own face (ClubPresentationService), so that card is a default
+        // too: drawn, it would be a copy of the club's own default stadium.
+        var venues = Game.Rules.Club.Venues;
+        if (venues.FutStadiumCards.ContainsKey(venues.DefaultVenueId))
+        {
+            defaults.Add(6200000 + venues.DefaultVenueId);
+        }
         var owned = (await uow.QueryAsync("""
             -- query: packs.identity.owned
             SELECT DISTINCT d.native_resource_id FROM ultimateteam.items i JOIN ultimateteam.item_definitions d ON d.definition_id=i.definition_id

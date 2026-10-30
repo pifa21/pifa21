@@ -121,8 +121,9 @@ public sealed class SquadSummaryUnusualClubTests
             ["itemData"] = new JsonArray(moving.Select(id => (JsonNode?)new JsonObject { ["id"] = id, ["pile"] = "club" }).ToArray()),
         });
 
-        // The moved players must not have made the club "unusual" (no stored representation of any kind).
-        Assert.Equal(0L, ExtensionRows(rt));
+        // The moved players must not have made the club "unusual" (no stored representation of any kind). Only they are counted:
+        // a badge, ball or stadium card the pack drops is stored without the itemId its render adds, an extension row of its own.
+        Assert.Equal(0L, ExtensionRows(rt, moving));
         AssertEverySquadSummarised(rt);
     }
 
@@ -141,10 +142,13 @@ public sealed class SquadSummaryUnusualClubTests
         AssertEverySquadSummarised(rt);
     }
 
-    private static long ExtensionRows(TestRuntime rt)
+    private static long ExtensionRows(TestRuntime rt, IReadOnlyCollection<long>? nativeItemIds = null)
     {
         using var source = NpgsqlDataSource.Create(rt.ConnectionString);
-        using var command = source.CreateCommand("SELECT count(*) FROM ultimateteam.item_extensions");
+        using var command = source.CreateCommand(nativeItemIds is null ? "SELECT count(*) FROM ultimateteam.item_extensions" : """
+            SELECT count(*) FROM ultimateteam.item_extensions e JOIN ultimateteam.items i ON i.id = e.item_id WHERE i.native_item_id = ANY(@ids)
+            """);
+        if (nativeItemIds is not null) command.Parameters.AddWithValue("ids", nativeItemIds.ToArray());
         return (long)command.ExecuteScalar()!;
     }
 }
