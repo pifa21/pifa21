@@ -54,7 +54,7 @@ public sealed class MarketException : Exception
 public sealed record MarketCounters(int ActiveListings, int TradePileCount, int Selling, int Sold, int WatchCount, int Outbid, int Winning);
 
 /// <summary>One attempt to own and maintain the shared market.</summary>
-public sealed record MarketMaintenanceRun(bool Acquired, int Expired, int Seeded, int Purged = 0);
+public sealed record MarketMaintenanceRun(bool Acquired, int Expired, int Seeded, int Purged = 0, int AiBids = 0);
 
 /// <summary>
 /// The transfer market every player on the server shares. Listings live in PostgreSQL; each card
@@ -837,8 +837,9 @@ public sealed class SharedMarketService
     }
 
     /// <summary>
-    /// Ends every active AI listing that has no bid, as expired, so switching the AI seller off takes its listings away at once
-    /// instead of over their lengths (up to 3 days). Listings with a bid run on and settle as usual. It holds the market lock
+    /// Ends every active AI listing that no player has bid on, as expired, so switching the AI seller off takes its listings away at
+    /// once instead of over their lengths (up to 3 days); one an AI bidder leads holds no coins and ends too. Listings with a player's
+    /// bid run on and settle as usual. It holds the market lock
     /// exclusively, so no bid lands on a listing while it ends; a lock wait past the timeout is the busy refusal.
     /// </summary>
     public Task<int> EndUnbidAiListingsAsync(CancellationToken cancellationToken = default) =>
@@ -847,11 +848,68 @@ public sealed class SharedMarketService
             var ids = await uow.QueryAsync("""
                 -- query: market.ai.end-unbid.lock
                 SELECT market_listing_id FROM ultimateteam.market_listings
-                WHERE kind = 'ai' AND state = 'active' AND bidder_club_id IS NULL AND current_bid = 0
+                WHERE kind = 'ai' AND state = 'active' AND bidder_club_id IS NULL
                 ORDER BY market_listing_id FOR UPDATE
                 """, row => row.GetInt64(0));
             return await uow.EndMarketListingsAsync(ids, MarketState.Expired, Now);
         }, cancellationToken, exclusive: true);
+
+    /// <summary>
+    /// The AI bidders' pass (rules/market.json aiBidders), while the caller owns the market lock and transaction: on AI listings in
+    /// their last minutes, the next bid step with a chance rising towards the end, up to each listing's own ceiling and always below
+    /// its Buy Now. An AI bid holds no coins; the player it outbids is refunded, as by any outbid. Never a player's listing, so it
+    /// creates no coins.
+    /// </summary>
+    private async ValueTask<int> AiBidLockedAsync(IUnitOfWork uow, long now)
+    {
+        var bidders = Rules.AiBidders;
+        if (!bidders.Enabled)
+        {
+            return 0;
+        }
+        // Each listing in the window is read once a pass; a contested listing has a few dozen passes to draw its bids.
+        var candidates = await uow.AiBidCandidatesAsync(now, now + bidders.WindowSeconds, AiBidScanLimit);
+        var random = GameRandom.Shared;
+        var bids = new List<(MarketListing Listing, long Amount)>();
+        foreach (var listing in candidates)
+        {
+            if (bids.Count >= bidders.MaxBidsPerPass)
+            {
+                break;
+            }
+            if (bidders.CeilingFor(listing.TradeId) is not { } factor || Game.Players.Find(listing.ResourceId) is not { } meta)
+            {
+                continue;
+            }
+            var aiLeads = listing.CurrentBid > 0 && listing.BidderClubId is null;
+            if (random.NextDouble() >= bidders.ChanceAt(listing.EndTime - now, aiLeads))
+            {
+                continue;
+            }
+            var amount = listing.CurrentBid <= 0 ? listing.StartingBid : listing.CurrentBid + Rules.BidIncrement(listing.CurrentBid);
+            var ceiling = Rules.FairValueFor(listing.ResourceId, meta.Rating, meta.Rareflag, meta.IsSpecial) * factor;
+            if (amount > ceiling || (listing.BuyNow > 0 && amount >= listing.BuyNow))
+            {
+                continue;
+            }
+            bids.Add((listing, amount));
+        }
+        // The outbid players' clubs, in ascending id order, after the listings (locked by the candidate read).
+        await uow.LockClubsAsync(bids.Select(bid => bid.Listing.BidderClubId));
+        foreach (var (listing, amount) in bids)
+        {
+            if (listing.BidderClubId is { } outbid && listing.CurrentBid > 0)
+            {
+                await uow.AddCreditsToAsync(outbid, listing.CurrentBid);
+            }
+            // At least the bid extension and one maintenance interval: the next pass, and players, can answer it before it ends.
+            await uow.SetMarketAiBidAsync(listing.TradeId, amount, now + Rules.Listings.BidExtensionSeconds + Rules.MaintenanceIntervalSeconds);
+        }
+        return bids.Count;
+    }
+
+    /// <summary>The most AI listings in their bidding window one pass reads.</summary>
+    private const int AiBidScanLimit = 20_000;
 
     /// <summary>
     /// The cards the AI Market Maker may list now (rules/market.json aiListings): tradeable base cards of the listed rarities
@@ -883,11 +941,12 @@ public sealed class SharedMarketService
                 return new MarketMaintenanceRun(false, 0, 0);
             }
             var expired = await ExpireDueLockedAsync(uow, Now);
+            var bids = await AiBidLockedAsync(uow, Now);
             var ai = Rules.AiListings;
             var target = Math.Clamp(Game.Config.Switches.MarketTarget ?? ai.Target, 0, ai.MaxTarget);
             var seeded = target > 0 ? await SeedAiListingsLockedAsync(uow, target) : 0;
             var purged = await uow.PurgeFinishedAiListingsAsync(Now - ai.PurgeAfterSeconds, ai.PurgePerPass);
-            return new MarketMaintenanceRun(true, expired, seeded, purged);
+            return new MarketMaintenanceRun(true, expired, seeded, purged, bids);
         }, cancellationToken);
     }
 

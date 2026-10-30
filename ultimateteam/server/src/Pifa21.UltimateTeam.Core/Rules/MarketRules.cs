@@ -199,6 +199,57 @@ public sealed class AiListingRules : IJsonOnDeserialized
     }
 }
 
+/// <summary>
+/// rules/market.json aiBidders: rival bids on AI listings near their end (see its _aiBiddersComment). Whether a listing draws them
+/// and how high they go are fixed per listing, from its trade id.
+/// </summary>
+public sealed class AiBidderRules : IJsonOnDeserialized
+{
+    public required double Share { get; set; }
+    public required long WindowSeconds { get; set; }
+    public required double PeakChance { get; set; }
+    public required double RivalChance { get; set; }
+    public required FactorRange CeilingFactor { get; set; }
+    public required int MaxBidsPerPass { get; set; }
+
+    /// <summary>Whether AI bidders act at all.</summary>
+    public bool Enabled => Share > 0 && MaxBidsPerPass > 0 && PeakChance > 0;
+
+    /// <summary>
+    /// A listing's AI bidders, fixed by its trade id: null when it draws none, else the highest bid they place as a share of the
+    /// card's fair value.
+    /// </summary>
+    public double? CeilingFor(long tradeId)
+    {
+        var random = GameRandom.Seeded("market-ai-bidders", tradeId);
+        if (random.NextDouble() >= Share)
+        {
+            return null;
+        }
+        return CeilingFactor.Minimum + random.NextDouble() * (CeilingFactor.Maximum - CeilingFactor.Minimum);
+    }
+
+    /// <summary>The chance of the next AI bid in a pass with <paramref name="secondsLeft"/> to go: 0 before the window, rising to peakChance.</summary>
+    public double ChanceAt(long secondsLeft, bool aiLeads)
+    {
+        if (secondsLeft > WindowSeconds || WindowSeconds <= 0)
+        {
+            return 0;
+        }
+        var chance = PeakChance * (1 - Math.Max(0, secondsLeft) / (double)WindowSeconds);
+        return aiLeads ? chance * RivalChance : chance;
+    }
+
+    public void OnDeserialized()
+    {
+        if (!(Share is >= 0 and <= 1) || WindowSeconds < 0 || !(PeakChance is >= 0 and <= 1) || !(RivalChance is >= 0 and <= 1)
+            || MaxBidsPerPass < 0 || !(CeilingFactor.Minimum > 0) || !(CeilingFactor.Minimum <= CeilingFactor.Maximum) || !double.IsFinite(CeilingFactor.Maximum))
+        {
+            throw new InvalidDataException("rules/market.json aiBidders needs share, peakChance and rivalChance from 0 to 1, a nonnegative window and maxBidsPerPass, and a positive ceilingFactor with minimum <= maximum.");
+        }
+    }
+}
+
 public sealed class ListingRules
 {
     public required long DefaultDurationSeconds { get; set; }
@@ -235,6 +286,7 @@ public sealed class MarketRules
     public required long DefaultBidIncrement { get; set; }
     public required FairValueRules FairValue { get; set; }
     public required AiListingRules AiListings { get; set; }
+    public required AiBidderRules AiBidders { get; set; }
     public required ListingRules Listings { get; set; }
 
     /// <summary>The share of a sale's price the seller does not receive: coins deleted from the economy (PLAN 4.1).</summary>

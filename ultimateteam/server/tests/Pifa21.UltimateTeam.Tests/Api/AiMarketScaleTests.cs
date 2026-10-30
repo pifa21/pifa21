@@ -182,7 +182,7 @@ public sealed class AiMarketScaleTests
                 UPDATE ultimateteam.content_rules SET value='300'::jsonb WHERE file='market' AND path='["aiListings","maxPerTopUp"]'::jsonb;
                 UPDATE ultimateteam.content_rules SET value='40'::jsonb WHERE file='market' AND path='["aiListings","target"]'::jsonb;
                 DROP INDEX ultimateteam.market_listings_active_league;
-                DELETE FROM ultimateteam.schema_migrations WHERE version=182;
+                DELETE FROM ultimateteam.schema_migrations WHERE version>=182;
                 """);
         });
         string Value(string path) => rt.Game.InUnit(work => work.ScalarAsync<string>(
@@ -210,7 +210,7 @@ public sealed class AiMarketScaleTests
         rt.Game.InUnit(work => work.ExecuteAsync("""
             SELECT set_config('ultimateteam.content_publish','on',true);
             UPDATE ultimateteam.content_rules SET value='0'::jsonb WHERE file='market' AND path='["aiListings","target"]'::jsonb;
-            DELETE FROM ultimateteam.schema_migrations WHERE version=182;
+            DELETE FROM ultimateteam.schema_migrations WHERE version>=182;
             """));
         await RelationalSchemaBootstrap.InstallForRuntimeAsync(source);
         Assert.Equal("0", Value("""["aiListings","target"]"""));

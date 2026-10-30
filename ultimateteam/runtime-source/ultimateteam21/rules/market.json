@@ -86,6 +86,16 @@
     ]
   },
 
+  "_aiBiddersComment": "AI bidders (2026-10-29): rival bids on AI listings near their end, so an auction can turn into a bid war. Only AI listings draw them, so no coins are created: an AI bid holds no coins, a player who outbids it pays only their own bid, and an AI that outbids a player refunds that player's bid as any outbid does (the player sees FIFA's outbid state). share of AI listings draw AI bidders at all (0 switches them off); whether a listing does, and the most its bidders will pay (ceilingFactor times the card's fair value, always below its Buy Now), are fixed per listing. In a listing's last windowSeconds, each maintenance pass places the next bid step with a chance rising from 0 to peakChance at the end, times rivalChance when an AI bidder already leads. An AI bid leaves at least listings.bidExtensionSeconds plus one maintenanceIntervalSeconds on the clock, so the next pass and players can both answer it before the listing ends. At most maxBidsPerPass bids a pass. These values are defaults chosen when building it, not owner decisions.",
+  "aiBidders": {
+    "share": 0.35,
+    "windowSeconds": 600,
+    "peakChance": 0.5,
+    "rivalChance": 0.4,
+    "ceilingFactor": { "minimum": 0.85, "maximum": 1.1 },
+    "maxBidsPerPass": 400
+  },
+
   "_listingsComment": "Player listing durations are clamped to these bounds; searches and watchlists page with these defaults and limits. A search counts its matches only up to searchTotalLimit (or one past the page it returns), so a search over the whole market stays cheap. durations are FUT's listing durations (1, 3, 6 and 12 hours, 1 and 3 days): Re-list All gives a listing from before migration 057, which stored no duration, the longest that fits its times. bidExtensionSeconds: a bid with less time left than this puts the clock back to it, like retail FUT.",
   "listings": {
     "defaultDurationSeconds": 3600,

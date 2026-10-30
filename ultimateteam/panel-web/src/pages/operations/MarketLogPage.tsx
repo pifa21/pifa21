@@ -25,7 +25,7 @@ interface Trade {
 interface AiSellerReply {
   hours?: number;
   switch?: { target?: number; maxTarget?: number; environmentTarget?: number | null; effectiveTarget?: number };
-  listings?: { active?: number; withBids?: number; bidders?: number; coinsInBids?: number; playerActive?: number };
+  listings?: { active?: number; withBids?: number; bidders?: number; coinsInBids?: number; playerActive?: number; aiLed?: number };
   coins?: { aiSales?: number; aiSaleCoins?: number; playerSales?: number; taxCoins?: number; destroyed?: number; created?: number };
 }
 
@@ -75,7 +75,8 @@ function AiSeller({ hours }: { hours: number }) {
     : effective > 0 ? `On: it keeps ${num(effective)} listings, topping up a few hundred at a time.` : 'Off: it lists nothing new. Listings it already made run until they end.'}>
     <Stats>
       <Stat label="AI listings" value={num(state.listings?.active)} hint={`${num(state.listings?.playerActive)} by players`} />
-      <Stat label="With bids" value={num(state.listings?.withBids)} hint={`${num(state.listings?.bidders)} bidding clubs, ${num(state.listings?.coinsInBids)} coins held`} />
+      <Stat label="Player bids" value={num(state.listings?.withBids)} hint={`${num(state.listings?.bidders)} bidding clubs, ${num(state.listings?.coinsInBids)} coins held`} />
+      <Stat label="AI bidders lead" value={num(state.listings?.aiLed)} hint="Rival AI bids near the end (aiBidders); they hold no coins." />
       <Stat label="Coins removed" value={num(coins.destroyed)} hint={`${num(coins.aiSaleCoins)} paid to AI sellers (${num(coins.aiSales)} sales), ${num(coins.taxCoins)} tax on ${num(coins.playerSales)} player sales`} />
       <Stat label="Coins created" value={num(coins.created)} hint="Nothing on the market pays out new coins yet: there are no AI buyers." />
     </Stats>
@@ -92,9 +93,9 @@ function AiSeller({ hours }: { hours: number }) {
       text={`It will keep ${Number.isNaN(wanted) ? '' : num(wanted)} listings for every player to buy, at prices around each card’s value. Every coin paid to it leaves the economy. Filling from empty takes a few hours.`}
       confirmLabel={target > 0 ? 'Save target' : 'Switch on'} onConfirm={() => save.mutateAsync({ target: wanted })} />
     <ConfirmDialog open={confirm === 'off'} onOpenChange={open => setConfirm(open ? 'off' : null)} title="Switch the AI seller off?" variant="danger"
-      text="It stops listing cards. Listings with a bid run on and settle as usual."
+      text="It stops listing cards. Listings with a player’s bid run on and settle as usual."
       confirmLabel="Switch off" onConfirm={() => save.mutateAsync({ target: 0, endUnbid })}>
-      <label><input type="checkbox" checked={endUnbid} onChange={event => setEndUnbid(event.target.checked)} /> Also end its {num(unbid)} listings nobody has bid on now, instead of letting them run out (up to 3 days)</label>
+      <label><input type="checkbox" checked={endUnbid} onChange={event => setEndUnbid(event.target.checked)} /> Also end its {num(unbid)} listings no player has bid on now, instead of letting them run out (up to 3 days)</label>
     </ConfirmDialog>
   </Section>;
 }
