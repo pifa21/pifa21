@@ -84,12 +84,6 @@ public sealed class FairValueRules : IJsonOnDeserialized
 }
 
 /// <summary>From <see cref="From"/> on, AI listings carry no card rated above <see cref="MaxRating"/>.</summary>
-public sealed class RatingCeiling
-{
-    public required DateTimeOffset From { get; set; }
-    public required long MaxRating { get; set; }
-}
-
 public sealed class FactorRange
 {
     public required double Minimum { get; set; }
@@ -118,6 +112,19 @@ public sealed class WeightedDuration
     public required double Weight { get; set; }
 }
 
+/// <summary>rules/market.json aiListings.listingWeights: a card's share of new AI listings by its kind (silver from 65, gold from 75).</summary>
+public sealed class AiListingWeights
+{
+    public required double Bronze { get; set; }
+    public required double Silver { get; set; }
+    public required double Gold { get; set; }
+    public required double GoldRare { get; set; }
+    public required double Special { get; set; }
+
+    public double For(long rating, long rareflag, bool special) =>
+        special ? Special : rating >= 75 ? (rareflag == 1 ? GoldRare : Gold) : rating >= 65 ? Silver : Bronze;
+}
+
 public sealed class AiListingRules : IJsonOnDeserialized
 {
     public required int Target { get; set; }
@@ -140,18 +147,14 @@ public sealed class AiListingRules : IJsonOnDeserialized
     public required long PreviewItemIdBase { get; set; }
     public required long PreviewItemIdSpan { get; set; }
 
-    /// <summary>The only rarities an AI listing offers (base cards).</summary>
+    /// <summary>
+    /// The rarities an AI listing offers whatever their promo: base and competition base cards (revised D2). Any other special
+    /// card is listed once its promo has first gone live.
+    /// </summary>
     public required HashSet<long> Rareflags { get; set; }
 
-    /// <summary>The AI ceiling by date, earliest first (owner decision D7).</summary>
-    public required List<RatingCeiling> MaxRatingSchedule { get; set; }
-
-    /// <summary>The highest rating an AI listing may carry at <paramref name="nowSeconds"/>: the latest entry already in force, else the first.</summary>
-    public long MaxRatingAt(long nowSeconds)
-    {
-        var now = DateTimeOffset.FromUnixTimeSeconds(nowSeconds);
-        return (MaxRatingSchedule.LastOrDefault(entry => entry.From <= now) ?? MaxRatingSchedule[0]).MaxRating;
-    }
+    /// <summary>How often a card is listed against the others: more for the cards players search for most.</summary>
+    public required AiListingWeights ListingWeights { get; set; }
 
     /// <summary>A new listing's length, drawn by weight.</summary>
     public long DrawDuration(GameRandom random) =>
@@ -180,9 +183,14 @@ public sealed class AiListingRules : IJsonOnDeserialized
 
     public void OnDeserialized()
     {
-        if (Rareflags.Count == 0 || MaxRatingSchedule.Count == 0 || MaxRatingSchedule.Zip(MaxRatingSchedule.Skip(1)).Any(pair => pair.Second.From <= pair.First.From))
+        if (Rareflags.Count == 0)
         {
-            throw new InvalidDataException("rules/market.json aiListings needs rareflags and a maxRatingSchedule in rising from order.");
+            throw new InvalidDataException("rules/market.json aiListings needs rareflags.");
+        }
+        if (new[] { ListingWeights.Bronze, ListingWeights.Silver, ListingWeights.Gold, ListingWeights.GoldRare, ListingWeights.Special }
+            .Any(weight => !(weight >= 0) || !double.IsFinite(weight)))
+        {
+            throw new InvalidDataException("rules/market.json aiListings.listingWeights are numbers from 0.");
         }
         if (Durations.Count == 0 || Durations.Any(duration => duration.Seconds <= 0 || !(duration.Weight > 0) || !double.IsFinite(duration.Weight))
             || PurgeAfterSeconds < 0 || PurgePerPass < 0)
@@ -195,6 +203,57 @@ public sealed class AiListingRules : IJsonOnDeserialized
             || !(PriceOutliers.Sum(outlier => outlier.Share) <= 1))
         {
             throw new InvalidDataException("rules/market.json aiListings needs positive price factors with minimum <= maximum, and priceOutliers shares from 0 that add up to at most 1.");
+        }
+    }
+}
+
+/// <summary>One kind of promo for pricing: those whose code is one of <see cref="Codes"/>, starts with one of <see cref="CodePrefixes"/>, or is an Icon tier.</summary>
+public sealed class PromoPriceKind
+{
+    public required string Name { get; set; }
+    public List<string> Codes { get; set; } = [];
+    public List<string> CodePrefixes { get; set; } = [];
+    public bool IconTiers { get; set; }
+    public required double LaunchMultiple { get; set; }
+    public required double HoldDays { get; set; }
+
+    public bool Matches(string code, bool iconTier) =>
+        (IconTiers && iconTier) || Codes.Contains(code) || CodePrefixes.Any(prefix => code.StartsWith(prefix, StringComparison.Ordinal));
+}
+
+/// <summary>
+/// rules/market.json promoPricing (owner, 2026-10-28; multiples are defaults of 2026-10-29): a promo card's value is its settled
+/// value times a launch premium that halves every halfLifeDays from the day its promo first went live, after a kind's holdDays.
+/// </summary>
+public sealed class PromoPricingRules : IJsonOnDeserialized
+{
+    public required double HalfLifeDays { get; set; }
+    public required double LaunchMultiple { get; set; }
+    public required List<PromoPriceKind> Kinds { get; set; }
+
+    /// <summary>The kind a promo is priced as: the first that matches, else null for the default launch multiple.</summary>
+    public PromoPriceKind? KindOf(string code, bool iconTier) => Kinds.FirstOrDefault(kind => kind.Matches(code, iconTier));
+
+    /// <summary>
+    /// The value multiple <paramref name="days"/> after the promo first went live: the launch multiple through the hold, then
+    /// <c>1 + (launch - 1) * 2^(-(days - hold) / halfLife)</c>. 1 before its launch counts, which is never listed anyway.
+    /// </summary>
+    public double Factor(string code, bool iconTier, double days)
+    {
+        var kind = KindOf(code, iconTier);
+        var (launch, hold) = kind is null ? (LaunchMultiple, 0.0) : (kind.LaunchMultiple, kind.HoldDays);
+        if (days < 0)
+        {
+            return 1;
+        }
+        return 1 + (launch - 1) * Math.Pow(2, -Math.Max(0, days - hold) / HalfLifeDays);
+    }
+
+    public void OnDeserialized()
+    {
+        if (!(HalfLifeDays > 0) || !(LaunchMultiple >= 1) || Kinds.Any(kind => !(kind.LaunchMultiple >= 1) || !(kind.HoldDays >= 0)))
+        {
+            throw new InvalidDataException("rules/market.json promoPricing needs a positive halfLifeDays, and launch multiples from 1 and holdDays from 0.");
         }
     }
 }
@@ -331,6 +390,7 @@ public sealed class MarketRules
     public required AiListingRules AiListings { get; set; }
     public required AiBidderRules AiBidders { get; set; }
     public required AiBuyerRules AiBuyers { get; set; }
+    public required PromoPricingRules PromoPricing { get; set; }
     public required ListingRules Listings { get; set; }
 
     /// <summary>The share of a sale's price the seller does not receive: coins deleted from the economy (PLAN 4.1).</summary>

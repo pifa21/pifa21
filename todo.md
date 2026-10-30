@@ -550,7 +550,9 @@ capped or estimated total and a search that pages before joining the snapshots.
 options in a throwaway database. Run it with the performance tool:
 `dotnet run --project ultimateteam/server/tools/Pifa21.UltimateTeam.Performance -c Release -- --market-scale 100000 --samples 30 --output <new folder>`.
 It uses 100,000 listings over the 14,759 cards the revised D2/D7 allows (every tradeable card except grant-only, Pro and
-custom; the promo rule is not applied yet). Each card has at least 2 listings, with more for gold and special cards, as
+custom; the promo rule is not applied yet). Correction (2026-10-29): its filter also kept only ids under
+`ResourceRevisionSize`, which leaves out nearly every special and competition card (5,249 of 5,452 specials carry a
+revision id), so it measured base cards only; the AI seller now tells custom cards apart by their rarity instead. Each card has at least 2 listings, with more for gold and special cards, as
 a placeholder.
 
 - **VPS:** the published Linux build in a `postgres:18` container on the VPS: no network, 2 CPUs, 1.5 GB, its own
@@ -599,12 +601,23 @@ to fit that 20-billion range; the prototype's ids (near 2^50) do not. Keep (b) i
 millions of listings.
 
 - [x] Revise D2/D7 for the AI seller (owner, 2026-10-28; see above).
-- [ ] Define the listable card set under the revised D2/D7 and the promo rule, and per-card listing counts (more for
-      common searches, at least a few for every listable card).
+- [x] Define the listable card set under the revised D2/D7 and the promo rule, and per-card listing counts (more for
+      common searches, at least a few for every listable card). Built 2026-10-29 (migration 186): every tradeable card of
+      `aiListings.rareflags`, now 0, 1, 47, 48, 52, 53 (base and competition base cards), at any rating (the
+      `maxRatingSchedule` ceiling is removed), and any other special card once its promo has first gone live (the
+      earliest enabled event holding it, or an Icon tier's earliest rotation; the default Icon tier always), staying after
+      it ends. Never grant-only, Pro, custom (the WeFUT Icon Moments rarity, 84) or reward-only. Counts follow
+      `aiListings.listingWeights`, drawn with repeats: bronze 1, silver 1 (from 65), gold 2 (from 75), gold rare 3,
+      special 2. These weights are defaults chosen when building it; "common searches" is only approximated by kind.
 - [x] Promo price shape: exponential fall to a floor from the day a promo first goes live, half-life about 25 days
       (owner, 2026-10-28; see above).
-- [ ] Promo pricing: launch premium per tier and listing counts over a promo's life, read from the same schedule as pack
-      availability.
+- [x] Promo pricing: launch premium per tier, read from the same schedule as pack availability (built 2026-10-29 with
+      the defaults the owner accepted that day, `market.json promoPricing`): a promo card's value is its settled value times
+      a launch premium that halves every 25 days from the day its promo first went live. Launch multiples: 4 for a
+      standard promo, 8 for top-end (`team_of_the_year`, `toty_12th_man`, `ultimate_tots`), 1.5 for TOTW (`totw_*`), and 4
+      for an Icon tier after a 49-day hold. The AI seller's prices, the AI bidders' ceilings and the AI buyers' value all
+      use it; the price bounds still cap it. Still open: listing counts over a promo's life (constant for now), a meta
+      score per card, and the TOTW and base-gold season-wide rating index.
 - [x] Choose (a) or (b): (a), stored listings (owner, 2026-10-29). Listings are real rows that a player can watch,
       bid on and come back to while saving up coins.
 - [x] Varied AI listing lengths and a ceiling of 200,000 (owner, 2026-10-29; built 2026-10-29, migration 182). The

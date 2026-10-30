@@ -134,42 +134,46 @@ public sealed class EconomyInvariantTests
         Assert.Equal(sellerCredits + price - (price * 5 + 99) / 100, sellerStore.Credits());
     }
 
+    /// <summary>
+    /// The AI seller's cards under the revised D2 and D7 (owner, 2026-10-28): tradeable cards of the listed rarities (base and
+    /// competition base cards) at any rating, and other special cards only once their promo has first gone live; never a
+    /// grant-only, Pro, custom or reward-only card. AiListableTests covers the promo rule.
+    /// </summary>
     [Fact]
-    public void TheAiMarketMakerListsOnlyTradeableBaseCardsUnderTheDatedCeiling()
+    public void TheAiMarketMakerListsTradeableCardsOfAnyRatingButNeverGrantOnlyProOrUnlaunchedPromoCards()
     {
-        using var rt = TestRuntime.Create(time: new TestRuntime.FixedTime(DateTimeOffset.Parse("2026-10-01T12:00:00Z").ToUnixTimeSeconds()), marketTarget: 200);
+        var now = DateTimeOffset.Parse("2026-10-01T12:00:00Z").ToUnixTimeSeconds();
+        using var rt = TestRuntime.Create(time: new TestRuntime.FixedTime(now), marketTarget: 200);
         var ai = rt.Game.Rules.Market.AiListings;
-        Assert.Equal(new long[] { 0, 1 }, ai.Rareflags.Order());
-        var testWeek = DateTimeOffset.Parse("2026-10-01T12:00:00Z").ToUnixTimeSeconds();
-        var launch = DateTimeOffset.Parse("2026-10-14T00:00:00Z").ToUnixTimeSeconds();
-        Assert.Equal(84, ai.MaxRatingAt(testWeek));
-        Assert.Equal(83, ai.MaxRatingAt(launch));
-        Assert.Equal(84, ai.MaxRatingAt(DateTimeOffset.Parse("2025-01-01T00:00:00Z").ToUnixTimeSeconds()));
+        Assert.Equal(new long[] { 0, 1, 47, 48, 52, 53 }, ai.Rareflags.Order());
 
-        void AssertListable(IEnumerable<long> cards, long ceiling)
+        var snapshot = rt.Game.Live.Current;
+        void AssertListable(IEnumerable<long> cards)
         {
             foreach (var card in cards)
             {
                 var meta = rt.Game.Players.Find(card)!;
-                Assert.True(meta.Rareflag is 0 or 1, $"{card} rareflag {meta.Rareflag}");
-                Assert.False(meta.IsSpecial);
-                Assert.InRange(meta.Rating, 1, ceiling);
                 Assert.False(rt.Game.Cards.IsGrantOnly(card) || rt.Game.Cards.IsAquaPro(card) || meta.Bool("untradeable"));
-                Assert.True(card < PlayerCatalog.ResourceRevisionSize);
+                Assert.NotEqual(PlayerCatalog.WeFutIconMomentsRareflag, meta.Rareflag);
+                Assert.True(rt.Game.Cards.RarityAllowed(meta.Rareflag, null), $"{card} reward-only rareflag {meta.Rareflag}");
+                if (ai.Rareflags.Contains(meta.Rareflag)) continue;
+                var definition = snapshot.Catalog.ResolveDefinition(2021, 1, new Pifa21.UltimateTeam.Core.Data.Records.NativeResourceId(card))!;
+                Assert.True(snapshot.PromoAvailability.IsStandard(definition.DefinitionId)
+                    || snapshot.PromoAvailability.LaunchOf(definition.DefinitionId)?.FirstLive <= DateTimeOffset.FromUnixTimeSeconds(now).UtcDateTime,
+                    $"{card} (rareflag {meta.Rareflag}) is listed before its promo went live");
             }
         }
-        var listable = rt.Fut.Market.AiListable(testWeek);
-        AssertListable(listable, 84);
-        Assert.Contains(listable, card => rt.Game.Players.Find(card)!.Rating == 84);
-        var afterLaunch = rt.Fut.Market.AiListable(launch);
-        AssertListable(afterLaunch, 83);
-        Assert.DoesNotContain(afterLaunch, card => rt.Game.Players.Find(card)!.Rating == 84);
+        var listable = rt.Fut.Market.AiListable(now);
+        AssertListable(listable);
+        // No rating ceiling any more (D7 revised), and the competition base cards are in.
+        Assert.Contains(listable, card => rt.Game.Players.Find(card)!.Rating > 84);
+        Assert.Contains(listable, card => rt.Game.Players.Find(card)!.Rareflag is 47 or 48 or 52 or 53);
 
         // The listings the maintenance job actually creates obey the same rules.
         rt.Fut.Market.SeedAiListings();
         var listings = rt.Game.Store().ActiveMarketListings().Where(listing => listing.Kind == MarketListingKind.Ai).ToList();
         Assert.Equal(200, listings.Count);
-        AssertListable(listings.Select(listing => listing.ResourceId), 84);
+        AssertListable(listings.Select(listing => listing.ResourceId));
     }
 
     [Fact]
