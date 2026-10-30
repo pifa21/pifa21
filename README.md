@@ -6,7 +6,6 @@ Hosted deployment uses Docker on Ubuntu. Archived Python runtimes are reference
 material only.
 
 PIFA 21 works with any version of the game and works against EA.
-You’ll need a cracked version of the game, as it will work better than the official version.
 
 ## Naming
 
