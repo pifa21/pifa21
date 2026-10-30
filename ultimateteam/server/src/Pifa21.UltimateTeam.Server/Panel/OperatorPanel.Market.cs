@@ -8,7 +8,8 @@ namespace Pifa21.UltimateTeam.Server.Panel;
 /// <summary>
 /// The AI seller on Market log (todo.md, transfer market emulation): GET market-log/ai reports its listings, the bids on them
 /// and the coins the market took out of or put into clubs over the period; POST market-log/ai switches it, by publishing
-/// market.json aiListings.target live like any other rules save (a Changes history entry), and can end its unbid listings.
+/// market.json aiListings.target live like any other rules save (a Changes history entry), and can end the listings no player
+/// has bid on.
 /// </summary>
 public sealed partial class OperatorPanel
 {
@@ -39,12 +40,13 @@ public sealed partial class OperatorPanel
                 count(DISTINCT bidder_club_id) FILTER (WHERE kind = 'ai'),
                 coalesce(sum(current_bid) FILTER (WHERE kind = 'ai' AND bidder_club_id IS NOT NULL), 0),
                 count(*) FILTER (WHERE kind = 'player'),
+                count(*) FILTER (WHERE kind = 'ai' AND bidder_club_id IS NULL AND current_bid > 0),
                 (SELECT count(*) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NULL),
                 (SELECT coalesce(sum(price), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NULL),
                 (SELECT count(*) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NOT NULL),
                 (SELECT coalesce(sum(price - seller_proceeds), 0) FROM ultimateteam.market_trades WHERE sold_at > @since AND seller_club_id IS NOT NULL)
             FROM ultimateteam.market_listings WHERE state = 'active'
-            """, reader => Enumerable.Range(0, 9).Select(reader.GetInt64).ToArray(), ("since", since)), cancellationToken)).Single();
+            """, reader => Enumerable.Range(0, 10).Select(reader.GetInt64).ToArray(), ("since", since)), cancellationToken)).Single();
         return new
         {
             hours,
@@ -54,11 +56,12 @@ public sealed partial class OperatorPanel
                 target = ai.Target, maxTarget = ai.MaxTarget, environmentTarget = configured,
                 effectiveTarget = Math.Clamp(configured ?? ai.Target, 0, ai.MaxTarget),
             },
-            listings = new { active = row[0], withBids = row[1], bidders = row[2], coinsInBids = row[3], playerActive = row[4] },
+            // withBids counts player bids; aiLed the listings an AI bidder (market.json aiBidders) leads, which hold no coins.
+            listings = new { active = row[0], withBids = row[1], bidders = row[2], coinsInBids = row[3], playerActive = row[4], aiLed = row[5] },
             coins = new
             {
                 // AI sellers receive nothing, so a sale's whole price leaves the economy; a player sale loses its tax.
-                aiSales = row[5], aiSaleCoins = row[6], playerSales = row[7], taxCoins = row[8], destroyed = row[6] + row[8],
+                aiSales = row[6], aiSaleCoins = row[7], playerSales = row[8], taxCoins = row[9], destroyed = row[7] + row[9],
                 // Nothing on the market pays out coins that no club paid in yet: AI buyers are not built (todo.md).
                 created = 0L,
             },

@@ -633,8 +633,17 @@ millions of listings.
       when building it, not owner decisions. A bargain still never pays back through quick sell: the bounds' minimum sits
       above each card's quick sell value, checked for every base and TOTW card by `EconomyInvariantTests`. Below gold,
       the bounds often sit above a card's value, so cheap cards show little of the spread.
-- [ ] Bid wars: AI bidders that raise by `bidIncrements` with rising activity near expiry, bid against players, and
-      respect `bidExtensionSeconds`; an outbid player must get FIFA's normal outbid state.
+- [x] Bid wars: AI bidders that raise by `bidIncrements` with rising activity near expiry, bid against players, and
+      respect `bidExtensionSeconds`; an outbid player must get FIFA's normal outbid state (built 2026-10-29, migration
+      183). `aiBidders` in `market.json`: 35% of AI listings draw bidders, fixed per listing by its trade id, with a
+      ceiling of 0.85 to 1.1 times the card's value and always below its Buy Now. In a listing's last 10 minutes each
+      maintenance pass (30 s) places the next bid step with a chance rising from 0 to 50% at the end, 40% of that when an
+      AI bidder already leads, so AI bidders answer each other too. Each AI bid leaves at least `bidExtensionSeconds` plus one
+      maintenance interval on the clock (with only the extension, the listing ended before the next pass could answer). Only AI listings draw them, so no coins are created: an AI bid is stored with no bidding
+      club (migration 183 allows that on AI listings only) and holds no coins; the player it outbids gets their bid back
+      and the watchlist's outbid state and count; a player answering it pays only their own bid. An AI-won listing ends
+      expired and is purged like an unbid one once unwatched. These values are defaults chosen when building it, not
+      owner decisions. Not checked in FIFA: how the outbid state and a lost auction look in the client.
 - [ ] AI buyers for player listings priced near value, so players can sell; bound coin creation, since AI sellers
       receive nothing but AI buyers pay players.
 - [ ] Price movement: let fair values follow real sales and promo timing instead of a fixed table.

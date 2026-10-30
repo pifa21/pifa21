@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const seller = (target: number, environmentTarget: number | null = null) => ({
   hours: 24, switch: { target, maxTarget: 200000, environmentTarget, effectiveTarget: environmentTarget ?? target },
-  listings: { active: target ? 1200 : 0, withBids: 3, bidders: 2, coinsInBids: 4500, playerActive: 7 },
+  listings: { active: target ? 1200 : 0, withBids: 3, bidders: 2, coinsInBids: 4500, playerActive: 7, aiLed: 40 },
   coins: { aiSales: 4, aiSaleCoins: 20000, playerSales: 2, taxCoins: 150, destroyed: 20150, created: 0 },
 });
 
@@ -36,6 +36,7 @@ it('switches the AI seller on at the target typed and shows the coins the market
   const section = within((await screen.findByRole('heading', { name: 'AI seller' })).closest('section')!);
   expect(section.getByText(/^Off:/)).toBeTruthy();
   expect(section.getByText('20,150')).toBeTruthy();
+  expect(section.getByText('40')).toBeTruthy();
   const input = section.getByLabelText('Listings to keep');
   expect((input as HTMLInputElement).value).toBe('200000');
   fireEvent.change(input, { target: { value: '250000' } });
@@ -55,7 +56,7 @@ it('switches the AI seller off and ends its unbid listings unless told not to', 
   const dialog = await screen.findByRole('dialog', { name: 'Switch the AI seller off?' });
   const box = within(dialog).getByRole('checkbox');
   expect((box as HTMLInputElement).checked).toBe(true);
-  expect(within(dialog).getByText(/1,197 listings nobody has bid on/)).toBeTruthy();
+  expect(within(dialog).getByText(/1,197 listings no player has bid on/)).toBeTruthy();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Switch off' }));
   await waitFor(() => expect(posts).toEqual([{ target: 0, endUnbid: true }]));
 });

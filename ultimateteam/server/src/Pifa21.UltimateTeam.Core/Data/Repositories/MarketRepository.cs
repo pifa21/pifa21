@@ -29,6 +29,8 @@ public static class MarketRepository
     public static ValueTask<int> LogMarketTradeAsync(this IUnitOfWork work, long tradeId, string sale, long sellerProceeds) => RelationalMarketRepository.LogMarketTradeAsync(work, tradeId, sale, sellerProceeds);
     public static ValueTask<int> EndMarketListingAsync(this IUnitOfWork work, long tradeId, string state, long now) => RelationalMarketRepository.EndMarketListingAsync(work, tradeId, state, now);
     public static ValueTask<int> EndMarketListingsAsync(this IUnitOfWork work, IReadOnlyCollection<long> tradeIds, string state, long now) => RelationalMarketRepository.EndMarketListingsAsync(work, tradeIds, state, now);
+    public static ValueTask<int> SetMarketAiBidAsync(this IUnitOfWork work, long tradeId, long amount, long endsNoSooner) => RelationalMarketRepository.SetMarketAiBidAsync(work, tradeId, amount, endsNoSooner);
+    public static ValueTask<List<MarketListing>> AiBidCandidatesAsync(this IUnitOfWork work, long now, long until, int limit) => RelationalMarketRepository.AiBidCandidatesAsync(work, now, until, limit);
     public static ValueTask<int> PurgeFinishedAiListingsAsync(this IUnitOfWork work, long endedBy, int limit) => RelationalMarketRepository.PurgeFinishedAiListingsAsync(work, endedBy, limit);
     public static ValueTask<int> ClearMarketListingAsync(this IUnitOfWork work, long tradeId) => RelationalMarketRepository.ClearMarketListingAsync(work, tradeId);
     public static ValueTask<int> ClearSoldMarketListingsAsync(this IUnitOfWork work) => RelationalMarketRepository.ClearSoldMarketListingsAsync(work);

@@ -295,7 +295,7 @@ public static class RelationalMarketRepository
         (await work.QueryAsync($"""
             -- query: market.watchlist.totals
             SELECT count(*), count(*) FILTER (WHERE l.state='active' AND l.bidder_club_id=@club),
-                count(*) FILTER (WHERE l.state='active' AND l.bidder_club_id IS NOT NULL AND l.bidder_club_id<>@club)
+                count(*) FILTER (WHERE l.state='active' AND l.current_bid > 0 AND l.bidder_club_id IS DISTINCT FROM @club)
             FROM ultimateteam.market_watch w JOIN ultimateteam.market_listings l ON l.market_listing_id=w.market_listing_id
             WHERE w.club_id=@club AND {UnclaimedWatch}
             """, r => (r.GetInt64(0), r.GetInt64(1), r.GetInt64(2)))).Single();
@@ -479,6 +479,29 @@ public static class RelationalMarketRepository
         work.ExecuteAsync("UPDATE ultimateteam.market_listings SET current_bid = @bid, bidder_club_id = @bidder, offers = offers + 1, end_time = GREATEST(end_time, @ends) WHERE market_listing_id = @trade",
             ("bid", amount), ("bidder", bidderClubId), ("ends", endsNoSooner), ("trade", tradeId));
 
+    /// <summary>
+    /// An AI bidder's bid (rules/market.json aiBidders): the bid with no bidding club, since an AI bid holds no coins. The caller has
+    /// refunded the player it outbids.
+    /// </summary>
+    public static ValueTask<int> SetMarketAiBidAsync(IUnitOfWork work, long tradeId, long amount, long endsNoSooner) =>
+        work.ExecuteAsync("""
+            -- query: market.ai.bid
+            UPDATE ultimateteam.market_listings SET current_bid = @bid, bidder_club_id = NULL, offers = offers + 1, end_time = GREATEST(end_time, @ends)
+            WHERE market_listing_id = @trade
+            """, ("bid", amount), ("ends", endsNoSooner), ("trade", tradeId));
+
+    /// <summary>
+    /// The active AI listings ending after <paramref name="now"/> and by <paramref name="until"/>, soonest first and locked, for the
+    /// AI bidders' pass (at most <paramref name="limit"/>).
+    /// </summary>
+    public static ValueTask<List<MarketListing>> AiBidCandidatesAsync(IUnitOfWork work, long now, long until, int limit) =>
+        ListingsAsync(work, $"""
+            -- query: market.ai.bid-candidates
+            SELECT {ListingColumns}
+            WHERE l.kind = 'ai' AND l.state = 'active' AND l.end_time > @now AND l.end_time <= @until
+            ORDER BY l.end_time, l.market_listing_id LIMIT @limit FOR UPDATE OF l
+            """, ("now", now), ("until", until), ("limit", limit));
+
     /// <summary>Closes an active listing as sold. False when it was no longer active.</summary>
     public static async ValueTask<bool> CloseMarketListingAsync(IUnitOfWork work, long tradeId, long price, long buyerClubId, long now) =>
         await work.ExecuteAsync("""
@@ -521,7 +544,8 @@ public static class RelationalMarketRepository
 
     /// <summary>
     /// Deletes up to <paramref name="limit"/> unsold AI listings that ended by <paramref name="endedBy"/> and that no club
-    /// watches; their snapshots go with them. Sold listings stay (the buyer's copy is named after the trade), as do bids.
+    /// watches; their snapshots go with them. Sold listings stay (the buyer's copy is named after the trade), as do bids by a
+    /// club. One an AI bidder won is no one's: it holds no coins and no card went anywhere.
     /// </summary>
     public static ValueTask<int> PurgeFinishedAiListingsAsync(IUnitOfWork work, long endedBy, int limit) =>
         limit <= 0 ? ValueTask.FromResult(0) : work.ExecuteAsync("""
@@ -530,7 +554,7 @@ public static class RelationalMarketRepository
             WHERE market_listing_id IN (
                 SELECT l.market_listing_id FROM ultimateteam.market_listings l
                 WHERE l.kind = 'ai' AND l.state IN ('expired', 'cancelled') AND l.end_time <= @ended_by
-                    AND l.bidder_club_id IS NULL AND l.current_bid = 0
+                    AND l.bidder_club_id IS NULL
                     AND NOT EXISTS (SELECT 1 FROM ultimateteam.market_watch w WHERE w.market_listing_id = l.market_listing_id)
                 ORDER BY l.end_time LIMIT @limit)
             """, ("ended_by", endedBy), ("limit", limit));
@@ -605,7 +629,7 @@ public static class RelationalMarketRepository
                 (SELECT count(*) FROM ultimateteam.market_watch w
                     JOIN ultimateteam.market_listings l ON l.market_listing_id = w.market_listing_id
                     WHERE w.club_id = @club AND l.state = 'active'
-                        AND l.bidder_club_id IS NOT NULL AND l.bidder_club_id <> @club),
+                        AND l.current_bid > 0 AND l.bidder_club_id IS DISTINCT FROM @club),
                 (SELECT count(*) FROM ultimateteam.market_watch w
                     JOIN ultimateteam.market_listings l ON l.market_listing_id = w.market_listing_id
                     WHERE w.club_id = @club AND l.state = 'active' AND l.bidder_club_id = @club)

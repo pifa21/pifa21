@@ -337,6 +337,11 @@ public sealed partial class OperatorPanelTests : IDisposable
                 UPDATE ultimateteam.market_listings SET bidder_club_id = @club, current_bid = 1500
                 WHERE market_listing_id = (SELECT min(market_listing_id) FROM ultimateteam.market_listings WHERE kind = 'ai')
                 """, ("club", club));
+            // One an AI bidder leads (market.json aiBidders): no club, no coins held.
+            await uow.ExecuteAsync("""
+                UPDATE ultimateteam.market_listings SET current_bid = 2000
+                WHERE market_listing_id = (SELECT max(market_listing_id) FROM ultimateteam.market_listings WHERE kind = 'ai')
+                """);
             // One sale by an AI seller (its whole price leaves the economy) and one between players (its tax does).
             await uow.ExecuteAsync("""
                 INSERT INTO ultimateteam.market_trades(trade_id, sold_at, sale, seller_club_id, seller_name, buyer_club_id, definition_id, resource_id,
@@ -348,6 +353,7 @@ public sealed partial class OperatorPanelTests : IDisposable
         var report = (await Send(setup.Panel, "GET", "/panel/api/market-log/ai")).Json!;
         Assert.Equal((40L, 1L, 1L, 1500L), (report["listings"]!["active"]!.GetValue<long>(), report["listings"]!["withBids"]!.GetValue<long>(),
             report["listings"]!["bidders"]!.GetValue<long>(), report["listings"]!["coinsInBids"]!.GetValue<long>()));
+        Assert.Equal(1L, report["listings"]!["aiLed"]!.GetValue<long>());
         Assert.Equal((1L, 5000L, 1L, 50L, 5050L, 0L), (report["coins"]!["aiSales"]!.GetValue<long>(), report["coins"]!["aiSaleCoins"]!.GetValue<long>(),
             report["coins"]!["playerSales"]!.GetValue<long>(), report["coins"]!["taxCoins"]!.GetValue<long>(),
             report["coins"]!["destroyed"]!.GetValue<long>(), report["coins"]!["created"]!.GetValue<long>()));
@@ -356,7 +362,8 @@ public sealed partial class OperatorPanelTests : IDisposable
             Assert.Equal(400, (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", refused)).Status);
         Assert.Equal(405, (await Send(setup.Panel, "DELETE", "/panel/api/market-log/ai")).Status);
 
-        // Off with its listings ended: the one with a bid runs on, and the save is a Changes history entry like any rules save.
+        // Off with its listings ended: the one a player bid on runs on (the one an AI bidder leads ends), and the save is a Changes
+        // history entry like any rules save.
         var stopped = (await Send(setup.Panel, "POST", "/panel/api/market-log/ai", "{\"target\":0,\"endUnbid\":true}")).Json!;
         Assert.Equal(39L, stopped["ended"]!.GetValue<long>());
         Assert.Equal((0L, 1L), (stopped["state"]!["switch"]!["target"]!.GetValue<long>(), stopped["state"]!["listings"]!["active"]!.GetValue<long>()));
