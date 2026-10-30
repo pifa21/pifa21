@@ -3,6 +3,12 @@ using Pifa21.UltimateTeam.Core.Data.Records;
 
 namespace Pifa21.UltimateTeam.Core.Catalog;
 
+/// <summary>
+/// When a promo card first went live: the earliest start of an enabled event (or, for an Icon tier, an enabled rotation) that holds
+/// it. <see cref="DateTime.MinValue"/> is always: the default Icon tier, which needs no rotation. <paramref name="Code"/> is that promo's.
+/// </summary>
+public sealed record PromoLaunch(string Code, bool IconTier, DateTime FirstLive);
+
 /// <summary>General card availability from one content revision, evaluated at a requested UTC time.</summary>
 public sealed class PromoAvailability
 {
@@ -17,6 +23,7 @@ public sealed class PromoAvailability
     private readonly FrozenDictionary<long, PromoEventRecord> _events;
     private readonly FrozenDictionary<long, long[]> _eventIdsByPromo;
     private readonly FrozenSet<long> _alwaysPromoIds;
+    private readonly FrozenDictionary<DefinitionId, PromoLaunch> _launchByCard;
 
     public PromoAvailability(IReadOnlyDictionary<DefinitionId, long> cardTypes, IReadOnlyList<PromoRecord> promos,
         IReadOnlyList<PromoCardRecord> memberships, IReadOnlyList<PromoEventRecord> events,
@@ -59,6 +66,23 @@ public sealed class PromoAvailability
                 eventsByCard[membership.PlayerCardDefinitionId] = ids = new HashSet<long>();
             foreach (var eventId in eventIds) ids.Add(eventId);
         }
+        // A card's launch is its earliest: an enabled event's start, an Icon tier's earliest enabled rotation, or always for the
+        // default Icon tier. A promo with neither has never gone live.
+        var launches = new Dictionary<DefinitionId, PromoLaunch>();
+        foreach (var membership in memberships)
+        {
+            var promo = promosById[membership.PromoId];
+            if (promo.Status != "active") continue;
+            DateTime? first = IsIconTier(promo.Code)
+                ? promo.PromoId == _defaultIconPromo ? DateTime.MinValue
+                    : _rotations.Where(rotation => rotation.PromoId == promo.PromoId).Select(rotation => (DateTime?)rotation.StartsAt).Min()
+                : eventsByPromo.TryGetValue(promo.PromoId, out var linked)
+                    ? linked.Select(id => _events[id]).Where(promoEvent => promoEvent.Enabled).Select(promoEvent => (DateTime?)promoEvent.StartsAt).Min()
+                    : null;
+            if (first is { } start && (!launches.TryGetValue(membership.PlayerCardDefinitionId, out var known) || start < known.FirstLive))
+                launches[membership.PlayerCardDefinitionId] = new PromoLaunch(promo.Code, IsIconTier(promo.Code), start);
+        }
+        _launchByCard = launches.ToFrozenDictionary();
         _standardCards = standard.ToFrozenSet();
         _icons = icons.ToFrozenDictionary(p => p.Key, p => p.Value.ToFrozenSet());
         _promoCards = memberships.Select(member => member.PlayerCardDefinitionId).ToFrozenSet();
@@ -66,6 +90,9 @@ public sealed class PromoAvailability
     }
 
     public bool HasPromo(DefinitionId card) => _promoCards.Contains(card);
+
+    /// <summary>When the card's promo first went live (or is scheduled to); null for a card no promo has ever scheduled.</summary>
+    public PromoLaunch? LaunchOf(DefinitionId card) => _launchByCard.GetValueOrDefault(card);
 
     public bool IsStandard(DefinitionId card) => _standardCards.Contains(card) || IsIcon(card);
 

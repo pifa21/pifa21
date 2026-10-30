@@ -54,7 +54,7 @@
     "jitterSteps": 21
   },
 
-  "_aiListingsComment": "The AI Market Maker is disabled by default (target 0). When explicitly enabled, the maintenance job keeps up to target active AI listings (ULTIMATETEAM21_MARKET_TARGET overrides it), adding at most maxPerTopUp per pass. Start and Buy Now prices are drawn around the fair value: most from startingBidFactor and buyNowFactor, and each of priceOutliers by its share (defaults of 2026-10-29: about 1 in 20 a bargain with Buy Now under the value, about 1 in 12 overpriced, up to 2.5 times it). No price goes below the card's price bounds, whose minimum sits above its quick sell value. Each listing's length is drawn from durations by weight (owner, 2026-10-29: FUT's 1 hour to 3 days; half of new listings last 3 hours or less, and of the listings live at once about 1 in 5 ends within 3 hours and about 1 in 5 has more than a day left). A finished AI listing that nobody bid on or watches is deleted purgeAfterSeconds after it ended, at most purgePerPass a pass. It lists only tradeable base cards of the rareflags named: never a special, a competition base card (47/48/52/53, owner decision D2), or a grant-only, Pro, custom or reward-only card. No card is rated above the ceiling of maxRatingSchedule: the latest entry whose from has passed, else the first (owner decision D7: 84 in the test week, 83 from public launch).",
+  "_aiListingsComment": "The AI Market Maker is disabled by default (target 0). When explicitly enabled, the maintenance job keeps up to target active AI listings (ULTIMATETEAM21_MARKET_TARGET overrides it), adding at most maxPerTopUp per pass. Start and Buy Now prices are drawn around the fair value: most from startingBidFactor and buyNowFactor, and each of priceOutliers by its share (defaults of 2026-10-29: about 1 in 20 a bargain with Buy Now under the value, about 1 in 12 overpriced, up to 2.5 times it). No price goes below the card's price bounds, whose minimum sits above its quick sell value. Each listing's length is drawn from durations by weight (owner, 2026-10-29: FUT's 1 hour to 3 days; half of new listings last 3 hours or less, and of the listings live at once about 1 in 5 ends within 3 hours and about 1 in 5 has more than a day left). A finished AI listing that nobody bid on or watches is deleted purgeAfterSeconds after it ended, at most purgePerPass a pass. Which cards it lists (owner, revised D2 and D7, 2026-10-28): every tradeable card of the rareflags named (base cards and the competition base cards 47/48/52/53), at any rating, and any other special card once its promo has first gone live (its earliest enabled event, or an Icon tier's earliest rotation; the default Icon tier always), staying after the promo ends; never a grant-only, Pro, custom or reward-only card, and never a promo card before its promo has been live. listingWeights sets how often a card is listed against the others (silver from 65, gold from 75): more for the cards players search for most, and some for every card (defaults of 2026-10-29). A promo card's price follows promoPricing.",
   "aiListings": {
     "target": 0,
     "maxTarget": 200000,
@@ -79,10 +79,18 @@
     "sellerNumber": { "minimum": 1000, "maximum": 9999 },
     "previewItemIdBase": 800000000,
     "previewItemIdSpan": 99999999,
-    "rareflags": [0, 1],
-    "maxRatingSchedule": [
-      { "from": "2026-01-01T00:00:00Z", "maxRating": 84 },
-      { "from": "2026-10-14T00:00:00Z", "maxRating": 83 }
+    "rareflags": [0, 1, 47, 48, 52, 53],
+    "listingWeights": { "bronze": 1, "silver": 1, "gold": 2, "goldRare": 3, "special": 2 }
+  },
+
+  "_promoPricingComment": "A promo card's value on the market (owner, 2026-10-28): its settled value (fairValue) times a launch premium counted from the day its promo first went live, not across its window, so it keeps falling after the promo ends. The premium halves every halfLifeDays: price = settled + (launch - settled) * 2^(-days / halfLifeDays), with launch = launchMultiple times settled. A kind may hold its launch price for holdDays first (Icons: early supply was low, so the price held about seven weeks, counted from the tier's rotation). The first kind a promo matches sets its multiple, by exact code, code prefix or Icon tier; any other promo takes launchMultiple. Read from the owner's FIFA 21 charts (todo.md): a standard promo about 4x, a top-end promo higher, an Icon about 4x after its hold, TOTW low. The multiples are defaults of 2026-10-29, not owner decisions; the 25-day half-life is the owner's (faster than the charts' 38-45). The AI seller's prices, the AI bidders' ceilings and the AI buyers' value all use it.",
+  "promoPricing": {
+    "halfLifeDays": 25,
+    "launchMultiple": 4,
+    "kinds": [
+      { "name": "totw", "codePrefixes": ["totw_"], "launchMultiple": 1.5, "holdDays": 0 },
+      { "name": "topEnd", "codes": ["team_of_the_year", "toty_12th_man", "ultimate_tots"], "launchMultiple": 8, "holdDays": 0 },
+      { "name": "icon", "iconTiers": true, "launchMultiple": 4, "holdDays": 49 }
     ]
   },
 

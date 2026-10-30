@@ -6,6 +6,7 @@ using System.Text.Json.Nodes;
 using Microsoft.Extensions.Logging;
 using Pifa21.UltimateTeam.Core.Catalog;
 using Pifa21.UltimateTeam.Core.Data;
+using Pifa21.UltimateTeam.Core.Data.Records;
 using Pifa21.UltimateTeam.Core.Data.Repositories;
 using Pifa21.UltimateTeam.Core.Helpers;
 using Pifa21.UltimateTeam.Core.Helpers.Json;
@@ -811,17 +812,27 @@ public sealed class SharedMarketService
             return 0;
         }
         var tradeable = AiListable(Game.NowSeconds);
-        if (tradeable.Count == 0)
+        // Cards are drawn by listingWeights, with repeats: a card players search for often has several listings at once.
+        var cumulative = new double[tradeable.Count];
+        var total = 0.0;
+        for (var index = 0; index < tradeable.Count; index++)
+        {
+            var card = Game.Players.Find(tradeable[index])!;
+            cumulative[index] = total += ai.ListingWeights.For(card.Rating, card.Rareflag, card.IsSpecial);
+        }
+        if (!(total > 0))
         {
             return 0;
         }
         var random = GameRandom.Shared;
         var now = Now;
         var seeded = 0;
-        foreach (var resourceId in random.Sample(tradeable, Math.Min(missing, tradeable.Count)))
+        for (var drawn = 0; drawn < missing; drawn++)
         {
+            var pick = Array.BinarySearch(cumulative, random.NextDouble() * total);
+            var resourceId = tradeable[Math.Min(pick < 0 ? ~pick : pick + 1, tradeable.Count - 1)];
             var meta = Game.Players.Find(resourceId)!;
-            var value = Rules.FairValueFor(resourceId, meta.Rating, meta.Rareflag, meta.IsSpecial);
+            var value = MarketValue(resourceId, meta, Game.NowSeconds);
             var (low, high) = Game.Cards.MarketPriceBounds(resourceId);
             // Prices snap UP to FIFA's price grid, and the bounds' minimum sits above quick sell, so even a bargain never pays back through quick sell.
             var (startingFactor, buyNowFactor) = ai.DrawPriceFactors(random);
@@ -887,7 +898,7 @@ public sealed class SharedMarketService
                 continue;
             }
             var amount = listing.CurrentBid <= 0 ? listing.StartingBid : listing.CurrentBid + Rules.BidIncrement(listing.CurrentBid);
-            var ceiling = Rules.FairValueFor(listing.ResourceId, meta.Rating, meta.Rareflag, meta.IsSpecial) * factor;
+            var ceiling = MarketValue(listing.ResourceId, meta, now) * factor;
             if (amount > ceiling || (listing.BuyNow > 0 && amount >= listing.BuyNow))
             {
                 continue;
@@ -937,7 +948,7 @@ public sealed class SharedMarketService
             {
                 continue;
             }
-            var value = Rules.FairValueFor(listing.ResourceId, meta.Rating, meta.Rareflag, meta.IsSpecial);
+            var value = MarketValue(listing.ResourceId, meta, now);
             if (value <= 0 || random.NextDouble() >= buyers.ChanceFor(listing.BuyNow / (double)value, Rules.MaintenanceIntervalSeconds))
             {
                 continue;
@@ -984,20 +995,46 @@ public sealed class SharedMarketService
     private const int AiBidScanLimit = 20_000;
 
     /// <summary>
-    /// The cards the AI Market Maker may list now (rules/market.json aiListings): tradeable base cards of the listed rarities
-    /// only, never a special, grant-only, Pro, custom or reward-only card, rated at most the ceiling in force.
+    /// The cards the AI Market Maker may list now (rules/market.json aiListings, revised D2 and D7): every tradeable card of the
+    /// listed rarities (base and competition base cards) at any rating, and any other special card once its promo has first gone
+    /// live, staying after it ends. Never a grant-only, Pro, custom or reward-only card.
     /// </summary>
     public List<long> AiListable(long nowSeconds)
     {
         var ai = Rules.AiListings;
-        var ceiling = ai.MaxRatingAt(nowSeconds);
         var cards = Game.Cards;
+        var snapshot = Game.Live.Snapshot;
+        var now = DateTimeOffset.FromUnixTimeSeconds(nowSeconds).UtcDateTime;
+        bool Launched(long resourceId) =>
+            snapshot.Catalog.ResolveDefinition(2021, 1, new NativeResourceId(resourceId)) is { } definition
+            && (snapshot.PromoAvailability.IsStandard(definition.DefinitionId)
+                || snapshot.PromoAvailability.LaunchOf(definition.DefinitionId) is { } launch && launch.FirstLive <= now);
         return Game.Players.Entries
-            .Where(entry => entry.Value.Rating > 0 && entry.Value.Rating <= ceiling && ai.Rareflags.Contains(entry.Value.Rareflag)
-                && !entry.Value.IsSpecial && !entry.Value.Bool("untradeable") && entry.Key < PlayerCatalog.ResourceRevisionSize
-                && !cards.IsGrantOnly(entry.Key) && !cards.IsAquaPro(entry.Key) && cards.RarityAllowed(entry.Value.Rareflag, null))
+            // A promo card's resource id carries a revision (resource + n * ResourceRevisionSize), so custom cards are told apart by
+            // their rarity: the imported WeFUT Icon Moments avatars.
+            .Where(entry => entry.Value.Rating > 0 && !entry.Value.Bool("untradeable") && entry.Value.Rareflag != PlayerCatalog.WeFutIconMomentsRareflag
+                && !cards.IsGrantOnly(entry.Key) && !cards.IsAquaPro(entry.Key) && cards.RarityAllowed(entry.Value.Rareflag, null)
+                && (ai.Rareflags.Contains(entry.Value.Rareflag) || Launched(entry.Key)))
             .Select(entry => entry.Key)
             .ToList();
+    }
+
+    /// <summary>
+    /// A card's value on the market at <paramref name="nowSeconds"/>: its settled value (fairValue), times its promo's launch premium
+    /// (rules/market.json promoPricing) from the day the promo first went live. A card of no promo, or of the default Icon tier,
+    /// is at its settled value.
+    /// </summary>
+    public long MarketValue(long resourceId, PlayerMeta meta, long nowSeconds)
+    {
+        var value = Rules.FairValueFor(resourceId, meta.Rating, meta.Rareflag, meta.IsSpecial);
+        var snapshot = Game.Live.Snapshot;
+        if (!meta.IsSpecial || snapshot.Catalog.ResolveDefinition(2021, 1, new NativeResourceId(resourceId)) is not { } definition
+            || snapshot.PromoAvailability.LaunchOf(definition.DefinitionId) is not { } launch || launch.FirstLive == DateTime.MinValue)
+        {
+            return value;
+        }
+        var days = (DateTimeOffset.FromUnixTimeSeconds(nowSeconds).UtcDateTime - launch.FirstLive).TotalDays;
+        return (long)Math.Round(value * Rules.PromoPricing.Factor(launch.Code, launch.IconTier, days));
     }
 
     /// <summary>

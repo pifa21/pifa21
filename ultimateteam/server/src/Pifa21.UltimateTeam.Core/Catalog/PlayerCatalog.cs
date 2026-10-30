@@ -18,7 +18,7 @@ public sealed class PlayerCatalog
     public const long ResourceRevisionSize = 0x01000000;
 
     /// <summary>The rareflag of imported WeFUT Icon Moments avatars.</summary>
-    private const long WeFutIconMomentsRareflag = 84;
+    public const long WeFutIconMomentsRareflag = 84;
 
     private readonly List<long> _order = new();
     private readonly Dictionary<long, PlayerMeta> _entries = new();
