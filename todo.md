@@ -351,8 +351,10 @@ kits in `opponentKits`; `sqbt_totw.json` adds the weekly featured squads. Player
       cards_ng_db), with the bench from `slotPositions` 11-22; themes one league (45%), one nation (30%) or mixed (25%).
       A themed squad fills every slot it can from its anchor card's league or nation. No promo theme: generated squads
       use only base cards, because promo ids make the pre-match flow wait forever on unavailable player heads.
-      Inferred, not checked: the old generated 4-4-2 (`slotPositions`) puts LB, LM first where FIFA's f442 slot order
-      (Draft's) has RB, RM, so preset opponents may field their full-backs and wide players on the wrong sides.
+      The old generated 4-4-2 (`slotPositions`) put LB, LM first where FIFA's f442 slot order has RB, RM (chemistry.json:
+      GK, RB, RCB, LCB, LB, RM, RCM, LCM, LM, RS, LS), so preset opponents fielded their full-backs and wide players on the
+      wrong sides. Fixed 2026-10-29 (migration 185, which swaps the rows only while all eight hold the old defaults). Not
+      checked in FIFA.
 - [x] How many opponents the Squad Battles screen lists: four (`_setsComment`; CardsDLL hard-codes four). The pool's
       size only decides how many different squads a week can bring.
 - [ ] Play a pool squad in FIFA: check a non-4-4-2 formation loads and plays, a themed squad's players sit in their
