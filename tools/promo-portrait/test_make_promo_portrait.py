@@ -47,6 +47,21 @@ def main():
         assert edge.size and edge[:, 0].mean() > 150, "edges darkened"
         assert measured["top of the hair, y"] <= 3 and 125 <= measured["head centre, x"] <= 135, measured
 
+        # Corner fade: a body that runs off both sides fades out at the edges below row 100, and only there.
+        wide = Image.new("RGBA", (880, 1024), (0, 0, 0, 0))
+        ImageDraw.Draw(wide).rectangle((0, 0, 879, 1023), fill=(30, 160, 60, 255))
+        wide_source = folder / "wide.png"
+        wide.save(wide_source)
+        _, faded_png, _ = mpp.convert(wide_source, "999000005", folder)
+        faded = np.asarray(Image.open(faded_png))[..., 3]
+        assert faded[60, 0] == 255, "the corner fade touched the rows above 100"
+        assert faded[180, 0] < 16 and faded[180, 219] < 16, "the lower edges did not fade out"
+        assert faded[180, 40] == 255 and faded[180, 110] == 255, "the fade reached further in than 28 px"
+        # Row 125 is halfway, so its fade is 14 px wide.
+        assert faded[125, 0] < faded[125, 8] < 255 and faded[125, 20] == 255, "no gradual fade between rows 100 and 150"
+        _, kept_png, _ = mpp.convert(wide_source, "999000006", folder, apply_corner_fade=False)
+        assert np.asarray(Image.open(kept_png))[180, 0, 3] == 255, "--no-corner-fade still faded the sides"
+
         if EA_REFERENCE.exists():
             # EA's own art (485 x 567, the same shape) must read as EA-like.
             _, _, ea = mpp.convert(EA_REFERENCE, "999000002", folder)

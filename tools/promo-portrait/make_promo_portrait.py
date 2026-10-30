@@ -1,13 +1,15 @@
 """Turns a promo portrait PNG into the FIFA 21 texture for one card: p<resourceId>.dds, 220 x 256, DXT5 (BC3), one mip.
 
 Usage:
-    python make_promo_portrait.py portrait.png 50527512 [--out FOLDER] [--install] [--no-fade]
+    python make_promo_portrait.py portrait.png 50527512 [--out FOLDER] [--install] [--no-fade] [--no-corner-fade]
 
 The PNG is the one PIFA21-Promo-Portrait-Export.jsx saves: transparent, any size with the shape of 220 x 256 (the template
 is 880 x 1024). Unlike the panel's head upload, nothing is re-centred or re-scaled to fit a box: the framing you set
 in Photoshop is the framing FIFA shows. The converter only
   - resizes to 220 x 256 with premultiplied alpha, so edges keep their colour;
   - fades the body out between y 205 and 241 and clears everything below (EA's portraits end at y 241), unless --no-fade;
+  - fades it out towards the left and right edges below row 100, over up to 28 px, as EA's art does, so an arm cut off
+    where the photo ended has no hard edge, unless --no-corner-fade;
   - spreads edge colours into the transparent pixels, so compression and the game's magnification add no dark fringes;
   - encodes with the art tools' BC3 encoder (tools/fifa21-currency-art/bcn.py) and writes the 128-byte DDS header of EA's own
     220 x 256 portrait in ultimateteam/runtime-source/ultimateteam21/custom-playerheads (p167984358); the other portraits
@@ -33,6 +35,7 @@ import bcn  # noqa: E402  (the shared offline BC2/BC3 encoder)
 WIDTH, HEIGHT = 220, 256
 INSTALL_DIR = ROOT / "ultimateteam" / "runtime-source" / "ultimateteam21" / "custom-playerheads"
 FADE_START, FADE_END = 205, 241
+CORNER_FADE_FROM, CORNER_FADE_FULL, CORNER_FADE_WIDTH = 100, 150, 28
 
 # EA's promo portraits, middle half of 1,284 (and the median), in game pixels.
 EA_RANGES = {
@@ -75,6 +78,24 @@ def fade(rgba):
     return rgba
 
 
+def corner_fade(rgba):
+    """Fades the body out towards the left and right edges in the lower part, as EA's art does.
+
+    Measured on EA's 1,284 promo portraits: in the shoulder rows (120-180) the average opacity is only 4-6% at the very
+    edge and rises over about 30 px, and above row 100 nothing reaches the sides. So the fade is off above row
+    CORNER_FADE_FROM, widens to CORNER_FADE_WIDTH px by row CORNER_FADE_FULL and stays at that width below. An arm cut off
+    where the original photo ended then fades out instead of ending in a hard edge; the head is never touched.
+    """
+    y = np.arange(HEIGHT, dtype=np.float64)
+    width = CORNER_FADE_WIDTH * np.clip((y - CORNER_FADE_FROM) / (CORNER_FADE_FULL - CORNER_FADE_FROM), 0, 1)
+    x = np.arange(WIDTH, dtype=np.float64)
+    distance = np.minimum(x, WIDTH - 1 - x) + 0.5
+    t = np.clip(distance[None, :] / np.maximum(width[:, None], 1e-6), 0, 1)
+    keep = np.where(width[:, None] > 0, t * t * (3 - 2 * t), 1)
+    rgba[..., 3] *= keep
+    return rgba
+
+
 def bleed_edges(rgba, passes=12):
     """Copies the colour of visible pixels into their transparent neighbours, a few pixels deep."""
     rgb = rgba[..., :3].copy()
@@ -114,7 +135,7 @@ def framing(alpha):
     }
 
 
-def convert(source, resource_id, out_dir, apply_fade=True):
+def convert(source, resource_id, out_dir, apply_fade=True, apply_corner_fade=True):
     image = Image.open(source)
     ratio = image.width / image.height
     if abs(ratio - WIDTH / HEIGHT) > 0.01 * WIDTH / HEIGHT:
@@ -123,6 +144,8 @@ def convert(source, resource_id, out_dir, apply_fade=True):
     rgba = resize_premultiplied(image)
     if apply_fade:
         rgba = fade(rgba)
+    if apply_corner_fade:
+        rgba = corner_fade(rgba)
     rgba = bleed_edges(rgba)
     pixels = np.clip(np.rint(rgba * 255), 0, 255).astype(np.uint8)
     payload = bcn.encode(Image.fromarray(pixels, mode="RGBA"), b"DXT5")
@@ -143,12 +166,14 @@ def main():
     parser.add_argument("resource_id", help="the card's resource id (digits), e.g. 50527512")
     parser.add_argument("--out", type=Path, help="folder for p<id>.dds and p<id>.png (default: beside the PNG)")
     parser.add_argument("--install", action="store_true", help="write into the server's custom-playerheads folder")
-    parser.add_argument("--no-fade", action="store_true", help="keep the body as exported (no fade at the bottom)")
+    parser.add_argument("--no-fade", action="store_true", help="keep the bottom as exported (no fade out by y 241)")
+    parser.add_argument("--no-corner-fade", action="store_true", help="keep the sides as exported (no fade towards the lower corners)")
     args = parser.parse_args()
     if not args.resource_id.isdigit():
         raise SystemExit(f"The resource id must be digits only, not {args.resource_id!r}.")
     out_dir = INSTALL_DIR if args.install else (args.out or args.png.resolve().parent)
-    dds, png, measured = convert(args.png, args.resource_id, out_dir, apply_fade=not args.no_fade)
+    dds, png, measured = convert(args.png, args.resource_id, out_dir, apply_fade=not args.no_fade,
+                                 apply_corner_fade=not args.no_corner_fade)
     print(f"Wrote {dds} ({dds.stat().st_size} bytes, 220 x 256 DXT5) and its preview {png.name}")
     if measured is None:
         print("WARNING: the portrait has no visible pixels.")

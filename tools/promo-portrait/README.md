@@ -34,8 +34,11 @@ The rating and position sit on the left, so the head is right of centre and the 
 3. **Framing.** Scale and move the cut-out so the head fills the green box (hair touching the top, about 67 px wide in
    game pixels, centred on the middle guide). Keep the red strip clear. Hide the EA reference when you're done.
 4. **Look.** For a consistent set, match EA's style: a clean cut-out, slightly lifted contrast, no background and no
-   heavy filters. A Camera Raw preset or an action you reuse for every card keeps them alike. The fade at the bottom is
-   added by the converter, so you can leave the body running off the canvas.
+   heavy filters. A Camera Raw preset or an action you reuse for every card keeps them alike. The converter adds the
+   fades (see below), so you can leave the body running off the bottom and sides of the canvas. A limb that ends
+   inside the canvas, cut off where the original photo stopped, still needs a soft brush on its end, or scale the
+   player so it runs off the edge. Erase any leftover strip of the old background too; the fade softens it but does not
+   remove it.
 5. **Export.** Save the PSD, then run `PIFA21-Promo-Portrait-Export.jsx`. It hides the template layers and saves a
    transparent PNG beside the PSD; your PSD is unchanged.
 6. **Convert.** Drag the PNG onto `Drag-PNG-Here.bat` and type the card's resource id. It writes `p<id>.dds` and a
@@ -46,7 +49,14 @@ The rating and position sit on the left, so the head is right of centre and the 
    py -3.13 -s tools/promo-portrait/make_promo_portrait.py portrait.png 50527512 --install
    ```
 
-   Without `--install` the files go beside the PNG (or into `--out`). `--no-fade` keeps the bottom as exported.
+   Without `--install` the files go beside the PNG (or into `--out`).
+
+   The converter adds two fades, both measured on EA's portraits:
+   - **Bottom:** the body fades out between y 205 and 241, and nothing shows below (EA's art ends at y 241).
+     `--no-fade` keeps the bottom as exported.
+   - **Lower corners:** below row 100 the body fades out towards the left and right edges, over a width that grows to
+     28 px by row 150. EA's art is only 4–6% opaque at the very edge in the shoulder rows, and nothing of it reaches
+     the sides above row 100, so the head is never touched. `--no-corner-fade` keeps the sides as exported.
 7. **Ship.** Commit the two files, push to `main` (which deploys), then fully restart FIFA 21: the client caches heads.
    The server log shows `Serving custom player head resource=<id> file=p<id>.dds` when FIFA asks for it.
 
