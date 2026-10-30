@@ -7,7 +7,8 @@ The PNG is the one PIFA21-Promo-Portrait-Export.jsx saves: transparent, any size
 is 880 x 1024). Unlike the panel's head upload, nothing is re-centred or re-scaled to fit a box: the framing you set
 in Photoshop is the framing FIFA shows. The converter only
   - resizes to 220 x 256 with premultiplied alpha, so edges keep their colour;
-  - fades the body out between y 205 and 241 and clears everything below (EA's portraits end at y 241), unless --no-fade;
+  - fades the body out from y 175 to 248 along EA's own curve (half opacity by about y 214), so the card's name sits over
+    a faded body, unless --no-fade;
   - fades it out towards the left and right edges below row 100, over up to 28 px, as EA's art does, so an arm cut off
     where the photo ended has no hard edge, unless --no-corner-fade;
   - spreads edge colours into the transparent pixels, so compression and the game's magnification add no dark fringes;
@@ -34,7 +35,9 @@ import bcn  # noqa: E402  (the shared offline BC2/BC3 encoder)
 
 WIDTH, HEIGHT = 220, 256
 INSTALL_DIR = ROOT / "ultimateteam" / "runtime-source" / "ultimateteam21" / "custom-playerheads"
-FADE_START, FADE_END = 205, 241
+# EA's 1,284 promo portraits, mean opacity across the body's middle (x 90-170): 0.96 at row 174, 0.78 at 198, 0.50 at
+# 214, 0.19 at 230, 0.07 at 238, 0.01 at 246. A smoothstep from 175 to 248 follows that within about 0.05.
+FADE_START, FADE_END = 175, 248
 CORNER_FADE_FROM, CORNER_FADE_FULL, CORNER_FADE_WIDTH = 100, 150, 28
 
 # EA's promo portraits, middle half of 1,284 (and the median), in game pixels.
@@ -70,7 +73,7 @@ def resize_premultiplied(image):
 
 
 def fade(rgba):
-    """EA's portraits end at y 241: the body fades out from FADE_START and nothing shows below FADE_END."""
+    """Fades the body out from FADE_START to FADE_END along EA's own curve, so a card's name sits over a faded body."""
     y = np.arange(HEIGHT, dtype=np.float64)
     t = np.clip((y - FADE_START) / (FADE_END - FADE_START), 0, 1)
     keep = 1 - t * t * (3 - 2 * t)  # smoothstep from 1 to 0

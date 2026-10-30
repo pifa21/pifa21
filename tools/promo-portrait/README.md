@@ -52,7 +52,8 @@ The rating and position sit on the left, so the head is right of centre and the 
    Without `--install` the files go beside the PNG (or into `--out`).
 
    The converter adds two fades, both measured on EA's portraits:
-   - **Bottom:** the body fades out between y 205 and 241, and nothing shows below (EA's art ends at y 241).
+   - **Bottom:** the body fades out from y 175 to 248 along EA's own curve. Across the body's middle EA's art is still
+     0.96 opaque at y 174, half at y 214 and 0.07 at y 238, so on a card the name sits over an already faded body.
      `--no-fade` keeps the bottom as exported.
    - **Lower corners:** below row 100 the body fades out towards the left and right edges, over a width that grows to
      28 px by row 150. EA's art is only 4–6% opaque at the very edge in the shoulder rows, and nothing of it reaches
@@ -69,7 +70,7 @@ cd tools/promo-portrait
 py -3.13 -s test_make_promo_portrait.py
 ```
 
-It checks the DDS header against the bundled portraits byte for byte, that nothing shows below y 241, that edges keep
+It checks the DDS header against the bundled portraits byte for byte, that the bottom fade follows EA's curve, that edges keep
 their colour, and that EA's own reference portrait measures as EA-like.
 
 Not yet checked in FIFA: that a 220 × 256 portrait made this way sits right on every custom promo design. The bundled

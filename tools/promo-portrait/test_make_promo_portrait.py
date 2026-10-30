@@ -1,5 +1,5 @@
 """Checks the promo portrait converter: the DDS header matches the bundled 220 x 256 portraits byte for byte, Pillow decodes the
-result, nothing shows below y 241, edge colours survive, and EA's own portrait reads as EA-like. Run: python test_make_promo_portrait.py
+result, the bottom fade follows EA's curve, edge colours survive, and EA's own portrait reads as EA-like. Run: python test_make_promo_portrait.py
 """
 import tempfile
 from pathlib import Path
@@ -40,7 +40,9 @@ def main():
 
         decoded = np.asarray(Image.open(png))
         assert decoded.shape == (256, 220, 4)
-        assert decoded[241:, :, 3].max() == 0, "something shows below y 241"
+        # The bottom fade follows EA's curve across the body: about half opacity at y 214, almost nothing from y 241.
+        assert 90 <= decoded[214, 130, 3] <= 150, decoded[214, 130, 3]
+        assert decoded[241:, :, 3].max() < 16 and decoded[248:, :, 3].max() == 0, "the body still shows at the bottom"
         assert decoded[100, 130, 3] == 255 and decoded[100, 130, 0] > 180, "the head lost its colour"
         # Edge texels keep the subject's colour, not black, so no dark fringe.
         edge = decoded[(decoded[..., 3] > 0) & (decoded[..., 3] < 200)]
@@ -55,12 +57,12 @@ def main():
         _, faded_png, _ = mpp.convert(wide_source, "999000005", folder)
         faded = np.asarray(Image.open(faded_png))[..., 3]
         assert faded[60, 0] == 255, "the corner fade touched the rows above 100"
-        assert faded[180, 0] < 16 and faded[180, 219] < 16, "the lower edges did not fade out"
-        assert faded[180, 40] == 255 and faded[180, 110] == 255, "the fade reached further in than 28 px"
+        assert faded[160, 0] < 16 and faded[160, 219] < 16, "the lower edges did not fade out"
+        assert faded[160, 40] == 255 and faded[160, 110] == 255, "the fade reached further in than 28 px"
         # Row 125 is halfway, so its fade is 14 px wide.
         assert faded[125, 0] < faded[125, 8] < 255 and faded[125, 20] == 255, "no gradual fade between rows 100 and 150"
         _, kept_png, _ = mpp.convert(wide_source, "999000006", folder, apply_corner_fade=False)
-        assert np.asarray(Image.open(kept_png))[180, 0, 3] == 255, "--no-corner-fade still faded the sides"
+        assert np.asarray(Image.open(kept_png))[160, 0, 3] == 255, "--no-corner-fade still faded the sides"
 
         if EA_REFERENCE.exists():
             # EA's own art (485 x 567, the same shape) must read as EA-like.
@@ -68,7 +70,7 @@ def main():
             low, high = mpp.EA_RANGES["head centre, x"][:2]
             assert low - 8 <= ea["head centre, x"] <= high + 8, ea
             print("EA reference framing:", {k: round(v) for k, v in ea.items()})
-    print("OK: header matches the bundled portraits, fade clears below y 241, edges keep their colour, framing measured")
+    print("OK: header matches the bundled portraits, the fades follow EA's, edges keep their colour, framing measured")
 
 
 if __name__ == "__main__":

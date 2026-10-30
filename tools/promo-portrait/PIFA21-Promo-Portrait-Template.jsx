@@ -6,7 +6,7 @@
 //   - top of the hair at y 2 (middle half of EA's portraits: 1-3): the head touches the top edge;
 //   - head centre at x 130 (126-136), right of the middle, so the rating and position on the left stay clear;
 //   - head width about 67 px (63-72), measured 30 px below the crown;
-//   - nothing visible below y 241: the body fades out before the bottom;
+//   - the body fades out: across its middle, full opacity to about y 175, half by y 214, almost none from y 241;
 //   - in the top 115 rows the subject reaches no further left than x 65 (median), and past x 37 in only 1 portrait in 10.
 // The guides and shaded zones are in the "TEMPLATE" group, which PIFA21-Promo-Portrait-Export.jsx hides when it exports.
 #target photoshop
@@ -49,8 +49,8 @@
 
         var template = doc.layerSets.add();
         template.name = "TEMPLATE (hidden on export)";
-        zone(template, "Nothing visible below y 241", box(0, 241, 220, 256), colour(90, 90, 90), 45);
-        zone(template, "Fade zone: the body fades out here", box(0, 205, 220, 241), colour(60, 120, 230), 18);
+        zone(template, "Almost nothing visible below y 241", box(0, 241, 220, 256), colour(90, 90, 90), 45);
+        zone(template, "Fade zone: the converter fades the body out here (half by y 214)", box(0, 175, 220, 241), colour(60, 120, 230), 18);
         zone(template, "Shoulders only (x 37-64, top 115 rows)", box(37, 0, 65, 115), colour(240, 160, 40), 18);
         zone(template, "Keep clear: rating and position", box(0, 0, 37, 115), colour(230, 40, 40), 35);
         // Only the width is measured; the box's bottom at y 90 is a rough chin line.
