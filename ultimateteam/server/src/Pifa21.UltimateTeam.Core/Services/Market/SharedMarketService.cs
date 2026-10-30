@@ -837,6 +837,23 @@ public sealed class SharedMarketService
     }
 
     /// <summary>
+    /// Ends every active AI listing that has no bid, as expired, so switching the AI seller off takes its listings away at once
+    /// instead of over their lengths (up to 3 days). Listings with a bid run on and settle as usual. It holds the market lock
+    /// exclusively, so no bid lands on a listing while it ends; a lock wait past the timeout is the busy refusal.
+    /// </summary>
+    public Task<int> EndUnbidAiListingsAsync(CancellationToken cancellationToken = default) =>
+        WriteAsync("end-ai", async uow =>
+        {
+            var ids = await uow.QueryAsync("""
+                -- query: market.ai.end-unbid.lock
+                SELECT market_listing_id FROM ultimateteam.market_listings
+                WHERE kind = 'ai' AND state = 'active' AND bidder_club_id IS NULL AND current_bid = 0
+                ORDER BY market_listing_id FOR UPDATE
+                """, row => row.GetInt64(0));
+            return await uow.EndMarketListingsAsync(ids, MarketState.Expired, Now);
+        }, cancellationToken, exclusive: true);
+
+    /// <summary>
     /// The cards the AI Market Maker may list now (rules/market.json aiListings): tradeable base cards of the listed rarities
     /// only, never a special, grant-only, Pro, custom or reward-only card, rated at most the ceiling in force.
     /// </summary>

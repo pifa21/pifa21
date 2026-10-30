@@ -95,6 +95,7 @@ public sealed partial class OperatorPanel
 
     private async Task<(int, object)?> MarketLogAsync(ApiRequest request)
     {
+        if (request.Parts is [_, "ai"]) return await MarketAiAsync(request);
         if (request.Method != "GET") throw new PanelError(405, "method not allowed");
         if (request.Parts.Length != 1) return null;
         var hours = QueryInt(request, "hours", 24, 1, 24 * 90);

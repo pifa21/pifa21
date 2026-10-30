@@ -638,7 +638,14 @@ millions of listings.
 - [ ] AI buyers for player listings priced near value, so players can sell; bound coin creation, since AI sellers
       receive nothing but AI buyers pay players.
 - [ ] Price movement: let fair values follow real sales and promo timing instead of a fixed table.
-- [ ] Panel: AI listing count, bids, coins created and destroyed, and an off switch, in the existing market log.
+- [x] Panel: AI listing count, bids, coins created and destroyed, and an off switch, in the existing market log (built
+      2026-10-29). Market log's AI seller section (`GET`/`POST market-log/ai`) shows its active listings, those with a bid,
+      the bidding clubs and coins held in bids, and over the period the coins paid to AI sellers plus the tax on player
+      sales (coins removed). Coins created reads 0: nothing on the market pays out coins yet, until AI buyers. The switch
+      saves `aiListings.target` live, like any rules save (a Changes history entry); switching off can also end every AI
+      listing nobody has bid on, while listings with a bid run on and settle. The server's
+      `ULTIMATETEAM21_MARKET_TARGET` setting, when set, wins over the rule, so the panel then shows it and refuses the
+      switch. Not checked in the browser against the VPS.
 - [ ] Test with a disposable club and an isolated database first; the economy affects every player.
 
 ## Suggested implementation order
