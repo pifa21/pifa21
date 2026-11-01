@@ -1,0 +1,11 @@
+<Project>
+  <!-- Imported into the complete FMT project graph by CustomAfterMicrosoftCommonTargets.
+       Keep the reviewed upstream checkout unchanged; replace its vulnerable ZIP dependency
+       before NuGet collects package references, so restore and compilation use the same graph. -->
+  <Target Name="Aurora21ReplaceVulnerableZip" BeforeTargets="CollectPackageReferences">
+    <ItemGroup Condition="'@(PackageReference->WithMetadataValue('Identity', 'DotNetZip'))' != ''">
+      <PackageReference Remove="DotNetZip" />
+      <PackageReference Include="ProDotNetZip" Version="1.20.0" />
+    </ItemGroup>
+  </Target>
+</Project>

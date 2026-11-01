@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Regression tests for the launcher's network and multi-instance logic. The launcher is a WPF app, so the
+       UI-independent source files are compiled in here directly. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <RootNamespace>AntiRevival.Launcher.Tests</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\launcher\AntiRevival.InstanceRegistry.cs" Link="Launcher\AntiRevival.InstanceRegistry.cs" />
+    <Compile Include="..\launcher\AntiRevival.LocalConnections.cs" Link="Launcher\AntiRevival.LocalConnections.cs" />
+    <Compile Include="..\launcher\AntiRevival.NatDiagnosis.cs" Link="Launcher\AntiRevival.NatDiagnosis.cs" />
+    <Compile Include="..\launcher\AntiRevival.NetworkPath.cs" Link="Launcher\AntiRevival.NetworkPath.cs" />
+    <Compile Include="..\launcher\AntiRevival.Upnp.cs" Link="Launcher\AntiRevival.Upnp.cs" />
+    <Compile Include="..\launcher\AntiRevival.OnlineShared.cs" Link="Launcher\AntiRevival.OnlineShared.cs" />
+    <Compile Include="..\launcher\AntiRevival.HostsRouting.cs" Link="Launcher\AntiRevival.HostsRouting.cs" />
+    <Compile Include="..\launcher\AntiRevival.NetworkTypes.cs" Link="Launcher\AntiRevival.NetworkTypes.cs" />
+    <Compile Include="..\launcher\AntiRevival.HostAddressOverride.cs" Link="Launcher\AntiRevival.HostAddressOverride.cs" />
+    <Compile Include="..\launcher\Fifa20HostNetworkPlan.cs" Link="Launcher\Fifa20HostNetworkPlan.cs" />
+    <Compile Include="..\launcher\Fifa21RelayPortPlan.cs" Link="Launcher\Fifa21RelayPortPlan.cs" />
+    <Compile Include="..\launcher\AntiRevival.AppPaths.cs" Link="Launcher\AntiRevival.AppPaths.cs" />
+    <Compile Include="..\launcher\AntiRevival.RuntimeCompatibility.cs" Link="Launcher\AntiRevival.RuntimeCompatibility.cs" />
+  </ItemGroup>
+</Project>

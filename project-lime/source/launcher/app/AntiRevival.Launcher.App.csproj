@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The launcher's app library: main window, theme, images and the FIFA 20/21 online managers. It ships inside the
+       runtime payload (launcher\AntiRevival.Launcher.App.dll) and is loaded by the launcher exe through
+       LauncherEntry.CreateMainWindow, so the updater can replace it like any other runtime file. The sources stay in
+       the launcher folder (the launcher tests compile some of them directly). -->
+  <PropertyGroup>
+    <OutputType>Library</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <AssemblyName>AntiRevival.Launcher.App</AssemblyName>
+    <RootNamespace>AntiRevival.Launcher</RootNamespace>
+    <Product>Anti Revival Launcher</Product>
+    <Company>Anti Revival</Company>
+    <Deterministic>true</Deterministic>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Include="..\AntiRevival.MainWindow.xaml" Link="AntiRevival.MainWindow.xaml" />
+    <Page Include="..\AntiRevival.Theme.xaml" Link="AntiRevival.Theme.xaml" />
+    <Page Include="..\AntiRevival.Theme.Light.xaml" Link="AntiRevival.Theme.Light.xaml" />
+    <Compile Include="..\AntiRevival.MainWindow.xaml.cs" Link="AntiRevival.MainWindow.xaml.cs" />
+    <Compile Include="..\AntiRevival.LauncherEntry.cs" Link="AntiRevival.LauncherEntry.cs" />
+    <Compile Include="..\AntiRevival.MainWindow.Panels.cs" Link="AntiRevival.MainWindow.Panels.cs" />
+    <Compile Include="..\AntiRevival.SupportTools.cs" Link="AntiRevival.SupportTools.cs" />
+    <Compile Include="..\AntiRevival.AdminPanel.cs" Link="AntiRevival.AdminPanel.cs" />
+    <Compile Include="..\AntiRevival.ClubSync.cs" Link="AntiRevival.ClubSync.cs" />
+    <Compile Include="..\AntiRevival.ClubChoiceWindow.cs" Link="AntiRevival.ClubChoiceWindow.cs" />
+    <Compile Include="..\AntiRevival.RuntimeStore.cs" Link="AntiRevival.RuntimeStore.cs" />
+    <Compile Include="..\AntiRevival.RuntimeCompatibility.cs" Link="AntiRevival.RuntimeCompatibility.cs" />
+    <Compile Include="..\AntiRevival.AppPaths.cs" Link="AntiRevival.AppPaths.cs" />
+    <Compile Include="..\Fifa20OnlineManager.cs" Link="Fifa20OnlineManager.cs" />
+    <Compile Include="..\Fifa20HostNetworkPlan.cs" Link="Fifa20HostNetworkPlan.cs" />
+    <Compile Include="..\Fifa21OnlineManager.cs" Link="Fifa21OnlineManager.cs" />
+    <Compile Include="..\Fifa21RelayPortPlan.cs" Link="Fifa21RelayPortPlan.cs" />
+    <Compile Include="..\AntiRevival.OnlineShared.cs" Link="AntiRevival.OnlineShared.cs" />
+    <Compile Include="..\AntiRevival.AccountProfiles.cs" Link="AntiRevival.AccountProfiles.cs" />
+    <Compile Include="..\AntiRevival.VpsEdition.cs" Link="AntiRevival.VpsEdition.cs" />
+    <Compile Include="..\AntiRevival.SteamLaunch.cs" Link="AntiRevival.SteamLaunch.cs" />
+    <Compile Include="..\AntiRevival.HostsRouting.cs" Link="AntiRevival.HostsRouting.cs" />
+    <Compile Include="..\AntiRevival.Upnp.cs" Link="AntiRevival.Upnp.cs" />
+    <Compile Include="..\AntiRevival.NetworkPath.cs" Link="AntiRevival.NetworkPath.cs" />
+    <Compile Include="..\AntiRevival.NatDiagnosis.cs" Link="AntiRevival.NatDiagnosis.cs" />
+    <Compile Include="..\AntiRevival.InstanceRegistry.cs" Link="AntiRevival.InstanceRegistry.cs" />
+    <Compile Include="..\AntiRevival.NetworkTypes.cs" Link="AntiRevival.NetworkTypes.cs" />
+    <Compile Include="..\AntiRevival.HostAddressOverride.cs" Link="AntiRevival.HostAddressOverride.cs" />
+    <Compile Include="..\AntiRevival.LocalConnections.cs" Link="AntiRevival.LocalConnections.cs" />
+    <Resource Include="..\assets\FIFASetup.png" Link="assets\FIFASetup.png" />
+    <Resource Include="..\assets\FIFA20Cover.png" Link="assets\FIFA20Cover.png" />
+    <Resource Include="..\assets\FIFA20Portrait.png" Link="assets\FIFA20Portrait.png" />
+    <Resource Include="..\assets\FIFA20Tile.jpg" Link="assets\FIFA20Tile.jpg" />
+    <Resource Include="..\assets\FIFA21Tile.jpg" Link="assets\FIFA21Tile.jpg" />
+    <Resource Include="..\assets\AntiRevivalLogo.png" Link="assets\AntiRevivalLogo.png" />
+    <Resource Include="..\launcherimage.webp" Link="launcherimage.webp" />
+  </ItemGroup>
+  <!-- The one launcher (owner, 2026-11-01): Play only, every account, always the Anti Revival VPS. The VPS connection codes
+       come from the build environment (VpsFifa21Code, VpsFifa20Code, VpsFifa20QosPort), never from Git. -->
+  <PropertyGroup>
+    <DefineConstants>$(DefineConstants);VPS_EDITION</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="VpsFifa21Code" Value="$(VpsFifa21Code)" />
+    <AssemblyMetadata Include="VpsFifa20Code" Value="$(VpsFifa20Code)" />
+    <AssemblyMetadata Include="VpsFifa20QosPort" Value="$(VpsFifa20QosPort)" />
+  </ItemGroup>
+</Project>
+
