@@ -22,6 +22,20 @@ internal static class VpsEdition
     /// <summary>The UDP QoS port of the VPS's FIFA 20 server (FIFA 21 already uses 17502 on the same machine).</summary>
     public static int Fifa20QosPort => int.TryParse(Metadata("VpsFifa20QosPort"), out int port) && port is > 0 and < 65536 ? port : 17502;
 
+    /// <summary>
+    /// The VPS's public port for a FIFA 21 TCP service. Azure only lets in the ports the owner opened (42230, 18443-18446,
+    /// 17502), so the VPS forwards 18443-18446 to Blaze, FUT, EASW and SSF (deploy/linux/vps-port-map.sh). The game itself
+    /// still talks to the usual ports on 127.0.0.1; only the launcher's forwarder and checks use these.
+    /// </summary>
+    public static int Fifa21Port(int port) => !Enabled ? port : port switch
+    {
+        44321 => 18443,
+        8090 => 18444,
+        42232 => 18445,
+        10853 => 18446,
+        _ => port,
+    };
+
     private static string Metadata(string key) =>
         typeof(VpsEdition).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == key)?.Value ?? "";
 }

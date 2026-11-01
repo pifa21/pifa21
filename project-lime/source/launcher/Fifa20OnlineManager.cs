@@ -384,6 +384,9 @@ internal sealed class Fifa20OnlineManager : IDisposable
     /// The host addresses from a join code that suit <paramref name="mode"/>: ZeroTier keeps only addresses on this PC's
     /// ZeroTier networks; LAN drops those and tries the same-LAN address first, then public/relay addresses.
     /// </summary>
+    /// <summary>The name of the "can this PC reach the server" step (the VPS launcher has no host, only the server).</summary>
+    internal static string PathStep => VpsEdition.Enabled ? "Anti Revival server" : "Path to host";
+
     public static List<string> AddressesForMode(IEnumerable<string> hosts, NetworkMode mode, string? preferredHost = null)
     {
         List<HostAddressOption> zeroTier = GetZeroTierOptions(), lan = GetAddressOptions();
@@ -1441,28 +1444,31 @@ internal sealed class Fifa20OnlineManager : IDisposable
 
     private async Task<string> ChooseHostAddressAsync(JoinTarget target, NetworkMode mode)
     {
-        if (GetAddressOptions(mode).Count == 0) Fail("Network", NoAddressMessage(mode));
-        HostAddressOption local = GetAddressOptions(mode)[0];
-        Step("Network", true, $"{(mode == NetworkMode.ZeroTier ? "ZeroTier" : "LAN")} mode, this PC {local.Address} ({local.InterfaceName})");
+        if (!VpsEdition.Enabled)
+        {
+            if (GetAddressOptions(mode).Count == 0) Fail("Network", NoAddressMessage(mode));
+            HostAddressOption local = GetAddressOptions(mode)[0];
+            Step("Network", true, $"{(mode == NetworkMode.ZeroTier ? "ZeroTier" : "LAN")} mode, this PC {local.Address} ({local.InterfaceName})");
+        }
         if (mode == NetworkMode.ZeroTier && await NetworkPath.KeepZeroTierOutsideTunnelAsync() is { } path) Step("ZeroTier path", path.Ok, path.Detail);
         var ordered = AddressesForMode(target.Hosts, mode, target.PreferredHost);
         if (target.PreferredHost is not null)
             Step("Host address", true, $"trying {target.PreferredHost} before the other addresses in the invite");
-        if (ordered.Count == 0) Fail("Path to host", NoHostAddressMessage(mode, target.Hosts));
+        if (ordered.Count == 0) Fail(Fifa20OnlineManager.PathStep, NoHostAddressMessage(mode, target.Hosts));
         var tried = new List<string>();
         foreach (string address in ordered)
         {
-            Step("Path to host", null, $"checking {address} (pinned TLS + QoS)");
+            Step(Fifa20OnlineManager.PathStep, null, $"checking {address} (pinned TLS + QoS)");
             ToolResult probe = await RunToolAsync([.. ProbeArguments(address, target)], null, TimeSpan.FromSeconds(30));
             ServiceCheck? bridge = probe.Checks.FirstOrDefault(c => c.Name == "Host bridge");
             if (probe.Ok)
             {
-                Step("Path to host", true, $"{address} answers ({bridge?.Detail})" + (tried.Count > 0 ? $"; not reachable: {string.Join("; ", tried)}" : ""));
+                Step(Fifa20OnlineManager.PathStep, true, $"{address} answers ({bridge?.Detail})" + (tried.Count > 0 ? $"; not reachable: {string.Join("; ", tried)}" : ""));
                 return address;
             }
             tried.Add($"{address}: {probe.Checks.FirstOrDefault(c => c.Required && !c.Ok)?.Detail ?? probe.Error}");
         }
-        Fail("Path to host", VpsEdition.Enabled ? Fifa21OnlineManager.VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
+        Fail(Fifa20OnlineManager.PathStep, VpsEdition.Enabled ? Fifa21OnlineManager.VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
                              " Check that the host is still hosting, that its firewall step passed, and (for internet play) that its router step or relay succeeded.");
         return "";
     }

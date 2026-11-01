@@ -160,6 +160,60 @@ internal static class NetworkPath
         return tunnel ? (true, $"ZeroTier now sends from {physical} directly, outside \"{route!.Value.Name}\"; the VPN stays on for everything else.") : null;
     }
 
+    /// <summary>The adapter Windows uses to reach <paramref name="address"/> (route lookup only).</summary>
+    public static (string Name, string Description, int Index)? RouteAdapter(string address)
+    {
+        try
+        {
+            if (GetBestInterface(BitConverter.ToUInt32(IPAddress.Parse(address).GetAddressBytes(), 0), out uint index) != 0) return null;
+            foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+            {
+                IPv4InterfaceProperties? v4 = null;
+                try { v4 = adapter.GetIPProperties().GetIPv4Properties(); } catch (NetworkInformationException) { }
+                if (v4 is not null && v4.Index == index) return (adapter.Name, adapter.Description, (int)index);
+            }
+        }
+        catch (Exception error) when (error is NetworkInformationException or SocketException or FormatException or DllNotFoundException or EntryPointNotFoundException) { }
+        return null;
+    }
+
+    /// <summary>The physical adapter (Ethernet / Wi-Fi) with its IPv4 gateway and interface index, or null.</summary>
+    public static (string Name, int Index, string Gateway)? PhysicalGateway()
+    {
+        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (adapter.OperationalStatus != OperationalStatus.Up || adapter.NetworkInterfaceType == NetworkInterfaceType.Loopback ||
+                IsTunnelAdapter(adapter.Name, adapter.Description) || (adapter.Name + adapter.Description).Contains("ZeroTier", StringComparison.OrdinalIgnoreCase)) continue;
+            IPInterfaceProperties properties = adapter.GetIPProperties();
+            if (properties.GatewayAddresses.FirstOrDefault(g => g.Address.AddressFamily == AddressFamily.InterNetwork && !g.Address.Equals(IPAddress.Any)) is not { } gateway) continue;
+            IPv4InterfaceProperties? v4 = null;
+            try { v4 = properties.GetIPv4Properties(); } catch (NetworkInformationException) { }
+            if (v4 is not null) return (adapter.Name, v4.Index, gateway.Address.ToString());
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// VPS launcher: when a VPN/proxy tunnel (NekoRay TUN …) carries the route to the Anti Revival server, every game packet
+    /// takes the proxy's detour (measured 2026-11-01: 665 ms UDP median, 2.5 s per FUT request, against 88 ms / 0.18 s
+    /// direct). A host route sends only the server's address through the physical adapter; the VPN stays on for everything
+    /// else. Not persistent: Windows drops it at restart. Null when nothing is in the way.
+    /// </summary>
+    public static async Task<(bool Ok, string Detail)?> KeepServerOutsideTunnelAsync(string server)
+    {
+        if (RouteAdapter(server) is not { } route || !IsTunnelAdapter(route.Name, route.Description)) return null;
+        if (PhysicalGateway() is not { } physical)
+            return (false, $"The server is reached through \"{route.Name}\" (a VPN or proxy) and no direct network adapter was found. Turn the VPN off for the best connection.");
+        int code = await PowerShell.RunElevatedAsync(
+            $"route delete {server} | Out-Null; route add {server} mask 255.255.255.255 {physical.Gateway} metric 1 if {physical.Index} | Out-Null; exit $LASTEXITCODE");
+        if (code != 0)
+            return (false, code == 1223 ? $"Windows approval was declined, so the game still goes through \"{route.Name}\" (slow). Turn the VPN off, or press Play again and approve."
+                                        : $"The direct route to the server could not be added (code {code}); the game goes through \"{route.Name}\" (slow).");
+        return RouteAdapter(server) is { } now && !IsTunnelAdapter(now.Name, now.Description)
+            ? (true, $"the server ({server}) is reached directly through \"{physical.Name}\"; \"{route.Name}\" stays on for everything else")
+            : (false, $"The direct route was added but Windows still sends to {server} through \"{route.Name}\". Turn the VPN off for the best connection.");
+    }
+
     [DllImport("iphlpapi.dll")]
     private static extern int GetBestInterface(uint destAddr, out uint bestIfIndex);
 }

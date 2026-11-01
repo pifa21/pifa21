@@ -1,7 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <!-- The launcher exe: a small, stable bootstrap. It extracts or picks a runtime (its own bundled one, or a newer
-       verified one installed by the updater) and opens the main window from that runtime's app library
-       (app\AntiRevival.Launcher.App.csproj), so updates never need a new exe. -->
+  <!-- The launcher exe: unpacks its bundled runtime once per version (start screen) and opens the main window from
+       that runtime's app library (app\AntiRevival.Launcher.App.csproj). -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
@@ -15,7 +14,7 @@
     <AssemblyTitle>Anti Revival Launcher</AssemblyTitle>
     <Product>Anti Revival Launcher</Product>
     <Company>Anti Revival</Company>
-    <Description>Anti Revival launcher for FIFA 21 Local and the FIFA 20 community beta.</Description>
+    <Description>Anti Revival launcher: FIFA 21 and FIFA 20 Ultimate Team on the Anti Revival server.</Description>
     <RootNamespace>AntiRevival.Launcher</RootNamespace>
     <ApplicationIcon>AntiRevival.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>
@@ -30,6 +29,7 @@
     <Compile Include="AntiRevival.SingleFileBootstrap.cs" />
     <Compile Include="AntiRevival.AppPaths.cs" />
     <Compile Include="AntiRevival.RuntimeStore.cs" />
+    <Resource Include="assets\AntiRevivalLogo.png" />
     <EmbeddedResource Include="launcher-payload.zip" LogicalName="AntiRevival.LauncherPayload.zip" Condition="Exists('launcher-payload.zip')" />
   </ItemGroup>
 </Project>

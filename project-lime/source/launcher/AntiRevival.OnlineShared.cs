@@ -259,6 +259,9 @@ internal sealed class PortForwarder : IDisposable
         return (remote, null);
     }
 
+    /// <summary>The remote TCP port for a local one (the VPS publishes FIFA 21's services on other ports, see VpsEdition).</summary>
+    public Func<int, int>? RemotePort { get; set; }
+
     public PortForwarder(string remoteAddress) => remote = IPAddress.Parse(remoteAddress);
 
     /// <param name="skipIfLocalAlreadyServes">If a port is already served on 127.0.0.1 by the host on this same PC, it is left to that service.</param>
@@ -325,7 +328,7 @@ internal sealed class PortForwarder : IDisposable
         try { Connected?.Invoke(port); } catch (Exception) { }
         try
         {
-            await upstream.ConnectAsync(target, port, stop.Token);
+            await upstream.ConnectAsync(target, RemotePort?.Invoke(port) ?? port, stop.Token);
             NetworkStream a = local.GetStream(), b = upstream.GetStream();
             Task one = a.CopyToAsync(b, stop.Token), two = b.CopyToAsync(a, stop.Token);
             await Task.WhenAny(one, two);

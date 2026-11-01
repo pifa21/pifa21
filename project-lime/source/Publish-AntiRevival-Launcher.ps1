@@ -39,7 +39,7 @@ $backup = $null
 $parsedVersion = $null
 if (-not [Version]::TryParse($Version, [ref]$parsedVersion) -or $parsedVersion.Build -lt 0) { throw "Version must look like 3.0.1: $Version" }
 $Version = $parsedVersion.ToString()
-foreach ($required in @('fifa20-online\anti_revival_fifa20.py','fifa20-online\localfut20\server.py','fifa20-online\runtime-source\online_bridge.py','fifa21-online\Aurora21-UltimateTeam-Server.exe','fifa21-online\runtime-source\ultimateteam21\players.json','fifa21-online\postgres\win-x64\bin\pg_ctl.exe')) {
+foreach ($required in @('fifa20-online\anti_revival_fifa20.py','fifa20-online\localfut20\server.py','fifa20-online\runtime-source\online_bridge.py','fifa21-online\Aurora21-UltimateTeam-Server.exe','fifa21-online\runtime-source\ultimateteam21\players.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $required) -PathType Leaf)) { throw "Required FIFA 20 Online file is missing: $required" }
 }
 
@@ -57,9 +57,6 @@ if (Test-Path -LiteralPath $resolvedOutput) {
     Write-Host "Previous release preserved in $backup"
 }
 
-# FIFA 20's server as one program (AntiRevival20-Server.exe, like FIFA 21's Aurora21 server), built from this source.
-& (Join-Path $projectRoot 'fifa20-online\server_program\Build-AntiRevival20-Server.ps1') | Out-Null
-if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'fifa20-online\AntiRevival20-Server.exe') -PathType Leaf)) { throw 'AntiRevival20-Server.exe was not built.' }
 
 New-Item -ItemType Directory -Path $payloadRoot,$publishRoot -Force | Out-Null
 try {
@@ -92,6 +89,9 @@ try {
             $segments = $relative -split '[\\/]'
             if ($directory -ne 'fifa20-online' -and $segments -contains 'fifa20-online') { continue }
             if ($directory -eq 'fifa20-online' -and $segments -contains 'server_program') { continue }   # build files only
+            # Players only join the VPS: the hosts' database and FIFA 20 server program stay out (joining runs the Python helper).
+            if ($directory -eq 'fifa21-online' -and $segments[0] -eq 'postgres') { continue }
+            if ($directory -eq 'fifa20-online' -and $relative -eq 'AntiRevival20-Server.exe') { continue }
             $isOriginal = $originalClientFiles -contains (Join-Path $directory $relative)
             if ($directory -in @('fifa20-online','fifa21-online') -and ($file.Name -like '*.env' -or $segments -contains 'tests')) {
                 throw "Refusing to package a forbidden file: $relative"

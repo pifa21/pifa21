@@ -37,6 +37,7 @@
     <Compile Include="..\AntiRevival.OnlineShared.cs" Link="AntiRevival.OnlineShared.cs" />
     <Compile Include="..\AntiRevival.AccountProfiles.cs" Link="AntiRevival.AccountProfiles.cs" />
     <Compile Include="..\AntiRevival.VpsEdition.cs" Link="AntiRevival.VpsEdition.cs" />
+    <Compile Include="..\AntiRevival.UpdateCheck.cs" Link="AntiRevival.UpdateCheck.cs" />
     <Compile Include="..\AntiRevival.SteamLaunch.cs" Link="AntiRevival.SteamLaunch.cs" />
     <Compile Include="..\AntiRevival.HostsRouting.cs" Link="AntiRevival.HostsRouting.cs" />
     <Compile Include="..\AntiRevival.Upnp.cs" Link="AntiRevival.Upnp.cs" />

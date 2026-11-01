@@ -49,15 +49,22 @@ internal static class SingleFileBootstrap
     {
         await using Stream payload = typeof(SingleFileBootstrap).Assembly.GetManifestResourceStream(PayloadResourceName)
             ?? throw new InvalidOperationException("This launcher was built without its runtime payload. Download a complete launcher build.");
-        string payloadHash = Convert.ToHexString(await SHA256.HashDataAsync(payload, cancellationToken));
+        // The runtime folder is named after the manifest's hash (it lists every file's SHA-256), so a new build gets a new
+        // folder without hashing the whole 200 MB payload at every start.
+        string payloadHash;
+        using (ZipArchive peek = new(payload, ZipArchiveMode.Read, leaveOpen: true))
+        await using (Stream manifestStream = (peek.GetEntry(RuntimeStore.ManifestName)
+                         ?? throw new InvalidDataException("The embedded runtime manifest is missing.")).Open())
+            payloadHash = Convert.ToHexString(await SHA256.HashDataAsync(manifestStream, cancellationToken));
         payload.Position = 0;
 
         string components = RuntimeStore.ComponentsRoot;
         string destination = Path.Combine(components, payloadHash);
         Directory.CreateDirectory(components);
 
-        progress.Report("Checking bundled runtime…");
-        if (await RuntimeStore.VerifyAsync(destination, payloadHash, cancellationToken))
+        // Every file was hashed when it was unpacked; later starts only check that each one is still there, full size.
+        progress.Report("Starting…");
+        if (await RuntimeStore.VerifyAsync(destination, payloadHash, cancellationToken, hashFiles: false))
         {
             return destination;
         }
@@ -66,7 +73,7 @@ internal static class SingleFileBootstrap
         Directory.CreateDirectory(staging);
         try
         {
-            progress.Report("Extracting bundled Python, services, and bootstrap…");
+            progress.Report("Setting up Anti Revival (first start of this version)…|0");
             using ZipArchive archive = new(payload, ZipArchiveMode.Read, leaveOpen: true);
             ZipArchiveEntry manifestEntry = archive.GetEntry(RuntimeStore.ManifestName)
                 ?? throw new InvalidDataException("The embedded runtime manifest is missing.");
@@ -108,7 +115,7 @@ internal static class SingleFileBootstrap
                 if (!string.Equals(actualHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"A bundled component failed its integrity check: {relative}");
                 completedBytes += item.Length;
-                progress.Report($"Extracted {Path.GetFileName(relative)} ({completedBytes / 1048576} / {totalBytes / 1048576} MB)…");
+                progress.Report($"Setting up Anti Revival (first start of this version)…|{100 * completedBytes / Math.Max(1, totalBytes)}");
             }
 
             await File.WriteAllTextAsync(Path.Combine(staging, RuntimeStore.CompleteName), payloadHash, cancellationToken);
@@ -131,6 +138,7 @@ internal static class SingleFileBootstrap
         }
     }
 }
+/// <summary>The start screen: logo, what is happening and, while a new version unpacks, how far it is.</summary>
 internal sealed class BootstrapWindow : Window
 {
     private readonly TextBlock status;
@@ -138,26 +146,47 @@ internal sealed class BootstrapWindow : Window
 
     public BootstrapWindow()
     {
-        Title = "Anti Revival — Preparing";
-        Width = 450;
-        Height = 165;
+        Title = "Anti Revival";
+        Width = 460;
+        Height = 290;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
-        Background = new SolidColorBrush(Color.FromRgb(17, 17, 20));
-        Foreground = Brushes.White;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
         ShowInTaskbar = true;
-        Grid grid = new() { Margin = new Thickness(24) };
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(new TextBlock { Text = "ANTI REVIVAL  /  BOOTSTRAP", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brushes.MediumPurple });
-        progress = new ProgressBar { IsIndeterminate = true, Height = 8, Foreground = Brushes.MediumPurple, Background = new SolidColorBrush(Color.FromRgb(49, 49, 54)) };
-        Grid.SetRow(progress, 1); grid.Children.Add(progress);
-        status = new TextBlock { Text = "Initializing…", FontSize = 13, VerticalAlignment = VerticalAlignment.Center };
-        Grid.SetRow(status, 2); grid.Children.Add(status);
-        Content = grid;
+        MouseLeftButtonDown += (_, _) => DragMove();
+        var accent = new SolidColorBrush(Color.FromRgb(0x9B, 0x5C, 0xE0));
+        var panel = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(36, 0, 36, 0) };
+        try
+        {
+            panel.Children.Add(new Image
+            {
+                Source = new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/assets/AntiRevivalLogo.png")),
+                Width = 72, Height = 72, Margin = new Thickness(0, 0, 0, 14),
+            });
+        }
+        catch (Exception error) when (error is IOException or UriFormatException or NotSupportedException) { }
+        panel.Children.Add(new TextBlock { Text = "ANTI REVIVAL", FontSize = 22, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = "FIFA 21 · FIFA 20 Ultimate Team", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA2)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 22) });
+        progress = new ProgressBar { IsIndeterminate = true, Height = 4, Foreground = accent, Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x2B)), BorderThickness = new Thickness(0) };
+        panel.Children.Add(progress);
+        status = new TextBlock { Text = "Starting…", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0xB5, 0xB5, 0xBA)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 10, 0, 0) };
+        panel.Children.Add(status);
+        Content = new Border
+        {
+            CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(Color.FromRgb(0x2A, 0x1A, 0x40)),
+            Background = new LinearGradientBrush(Color.FromRgb(0x17, 0x13, 0x1F), Color.FromRgb(0x0B, 0x0B, 0x0E), 90),
+            Child = panel,
+        };
     }
 
-    public void Report(string message) => Dispatcher.Invoke(() => status.Text = message);
+    /// <summary>"text" or "text|percent".</summary>
+    public void Report(string message) => Dispatcher.Invoke(() =>
+    {
+        string[] parts = message.Split('|');
+        status.Text = parts.Length > 1 && int.TryParse(parts[1], out int percent) ? $"{parts[0]} {percent}%" : parts[0];
+        progress.IsIndeterminate = parts.Length < 2;
+        if (parts.Length > 1 && int.TryParse(parts[1], out int value)) progress.Value = value;
+    });
 }

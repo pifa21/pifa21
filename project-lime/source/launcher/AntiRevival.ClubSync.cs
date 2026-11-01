@@ -81,7 +81,7 @@ internal sealed partial class Fifa21OnlineManager
     {
         using HttpClient http = SourceBoundHttp(source, TimeSpan.FromMinutes(3));
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await http.PostAsync($"http://{address}:8090/antirevival/v1/club", content);
+        using HttpResponseMessage response = await http.PostAsync($"http://{address}:{VpsEdition.Fifa21Port(8090)}/antirevival/v1/club", content);
         string text = await response.Content.ReadAsStringAsync();
         JsonObject? reply = null;
         try { reply = JsonNode.Parse(text) as JsonObject; } catch (JsonException) { }

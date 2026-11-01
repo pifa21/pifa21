@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Anti Revival"
         Icon="pack://application:,,,/AntiRevival.Launcher.App;component/assets/AntiRevivalLogo.png"
-        Width="560" Height="640" MinWidth="460" MinHeight="520"
+        Width="900" Height="620" MinWidth="760" MinHeight="540"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanMinimize"
         Background="{DynamicResource PageBackground}" Foreground="{DynamicResource PrimaryText}" FontFamily="Segoe UI"
@@ -12,17 +12,18 @@
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" CornerRadius="0" GlassFrameThickness="0" />
   </WindowChrome.WindowChrome>
 
-  <!-- The VPS launcher (owner, 2026-11-01): pick the game and the account, press Play. No host, no LAN/ZeroTier, no updater. -->
+  <!-- The VPS launcher (owner, 2026-11-01): game switch on top; Play, Overview, Settings and Diagnostics on the left.
+       Every match and club is on the Anti Revival server; no host, no LAN/ZeroTier, no updater. -->
   <Window.Resources>
     <Style x:Key="GameSwitchStyle" TargetType="RadioButton">
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FF8E8E96_Foreground}" />
-      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontSize" Value="12.5" />
       <Setter Property="FontWeight" Value="Bold" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Seg" CornerRadius="9" Background="Transparent" Padding="0,10">
+            <Border x:Name="Seg" CornerRadius="8" Background="Transparent" Padding="26,8">
               <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
@@ -37,9 +38,38 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <Style x:Key="SideNavStyle" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand" />
+      <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FF8E8E96_Foreground}" />
+      <Setter Property="Margin" Value="0,0,0,4" />
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Item" Height="40" CornerRadius="9" Background="Transparent" BorderThickness="3,0,0,0" BorderBrush="Transparent" Padding="10,0">
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <TextBlock Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets" FontSize="14" VerticalAlignment="Center" HorizontalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{TemplateBinding Content}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0" />
+              </Grid>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="Item" Property="Background" Value="{DynamicResource ThemeBrush_FF15151A_Background}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+              </Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Item" Property="Background" Value="{DynamicResource ThemeBrush_FF1A1424_Background}" />
+                <Setter TargetName="Item" Property="BorderBrush" Value="{DynamicResource ThemeBrush_FF9B5CE0_BorderBrush}" />
+                <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <DataTemplate x:Key="StepRowTemplate">
       <Grid Margin="0,4">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="120"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="16"/><ColumnDefinition Width="150"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <Ellipse Width="7" Height="7" Fill="{Binding Brush}" VerticalAlignment="Top" Margin="0,5,0,0" />
         <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,8,0" />
         <TextBlock Grid.Column="2" Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" />
@@ -47,73 +77,185 @@
     </DataTemplate>
   </Window.Resources>
 
-  <Grid Margin="24,14,24,20">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="Auto" />
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="56" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
-    <!-- Title bar -->
-    <Grid>
-      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-        <Image Source="pack://application:,,,/AntiRevival.Launcher.App;component/assets/AntiRevivalLogo.png" Width="26" Height="26" />
-        <TextBlock Text="ANTI REVIVAL" FontWeight="Black" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center" />
-        <TextBlock x:Name="VersionText" FontSize="11" Foreground="{DynamicResource SecondaryText}" Margin="8,2,0,0" VerticalAlignment="Center" />
-      </StackPanel>
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-        <Button Style="{StaticResource WindowButtonStyle}" Content="—" ToolTip="Minimize" Click="MinimizeButton_Click" />
-        <Button Style="{StaticResource CloseWindowButtonStyle}" Content="✕" ToolTip="Close" Click="CloseButton_Click" />
-      </StackPanel>
-    </Grid>
-
-    <!-- Game -->
-    <Border Grid.Row="1" Margin="0,22,0,0" Padding="4" CornerRadius="12" Background="{DynamicResource PanelBackground}"
-            BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="1">
-      <UniformGrid Columns="2">
-        <RadioButton x:Name="Fifa21Radio" Style="{StaticResource GameSwitchStyle}" GroupName="Game" Content="FIFA 21" Checked="Game_Checked" />
-        <RadioButton x:Name="Fifa20Radio" Style="{StaticResource GameSwitchStyle}" GroupName="Game" Content="FIFA 20" Checked="Game_Checked" />
-      </UniformGrid>
-    </Border>
-
-    <!-- Account + Play -->
-    <Border Grid.Row="2" Margin="0,16,0,0" Style="{StaticResource CardBorderStyle}" Padding="22">
-      <StackPanel>
-        <TextBlock x:Name="GameTitle" FontSize="20" FontWeight="Bold" />
-        <TextBlock Text="Online on the Anti Revival server" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,16" />
-        <TextBlock Text="ACCOUNT" Style="{StaticResource FieldLabelStyle}" />
-        <ComboBox x:Name="AccountComboBox" Style="{StaticResource DarkEditableComboBoxStyle}" Height="42"
-                  ToolTip="Pick your account or type a new name (3–16 letters, digits, _ . -). Each account has its own club." />
-        <Button x:Name="PlayButton" Style="{StaticResource ActionButtonStyle}" Height="50" Margin="0,16,0,0" FontSize="15" Content="PLAY" Click="PlayButton_Click" />
-        <Button x:Name="StopButton" Style="{StaticResource SecondaryActionButtonStyle}" Height="38" Margin="0,8,0,0" Content="STOP" Click="StopButton_Click" />
-        <Grid x:Name="GameMissingRow" Margin="0,12,0,0">
-          <TextBlock x:Name="GameMissingText" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,110,0" VerticalAlignment="Center" />
-          <Button Style="{StaticResource SettingsButtonStyle}" Content="Find game…" HorizontalAlignment="Right" Click="BrowseGameButton_Click" />
-        </Grid>
-      </StackPanel>
-    </Border>
-
-    <!-- Status -->
-    <Border Grid.Row="3" Margin="0,16,0,0" Style="{StaticResource CardBorderStyle}" Padding="18,14">
-      <Grid>
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
-        <StackPanel Orientation="Horizontal">
-          <Ellipse x:Name="StatusDot" Width="9" Height="9" VerticalAlignment="Center" />
-          <TextBlock x:Name="StatusText" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" TextWrapping="Wrap" />
+    <!-- Top bar: logo, game switch, window buttons -->
+    <Border Grid.ColumnSpan="2" BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="0,0,0,1">
+      <Grid Margin="16,0,8,0">
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Source="pack://application:,,,/AntiRevival.Launcher.App;component/assets/AntiRevivalLogo.png" Width="26" Height="26" />
+          <TextBlock Text="ANTI REVIVAL" FontWeight="Black" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center" />
+          <TextBlock x:Name="VersionText" FontSize="11" Foreground="{DynamicResource SecondaryText}" Margin="8,2,0,0" VerticalAlignment="Center" />
         </StackPanel>
-        <ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
-          <StackPanel>
-            <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
-            <ItemsControl x:Name="StepsList" ItemTemplate="{StaticResource StepRowTemplate}" />
+        <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="3" CornerRadius="10" Background="{DynamicResource PanelBackground}"
+                BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="1">
+          <StackPanel Orientation="Horizontal">
+            <RadioButton x:Name="Fifa21Radio" Style="{StaticResource GameSwitchStyle}" GroupName="Game" Content="FIFA 21" Checked="Game_Checked" />
+            <RadioButton x:Name="Fifa20Radio" Style="{StaticResource GameSwitchStyle}" GroupName="Game" Content="FIFA 20" Checked="Game_Checked" />
           </StackPanel>
-        </ScrollViewer>
+        </Border>
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+          <Button Style="{StaticResource WindowButtonStyle}" Content="—" ToolTip="Minimize" Click="MinimizeButton_Click" />
+          <Button Style="{StaticResource CloseWindowButtonStyle}" Content="✕" ToolTip="Close" Click="CloseButton_Click" />
+        </StackPanel>
       </Grid>
     </Border>
 
-    <TextBlock Grid.Row="4" Margin="0,12,0,0" FontSize="11" HorizontalAlignment="Center">
-      <Hyperlink Click="OpenLogsButton_Click" Foreground="{DynamicResource SecondaryText}">Open logs</Hyperlink>
-    </TextBlock>
+    <!-- Left menu -->
+    <Border Grid.Row="1" BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="0,0,1,0" Padding="12,16">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+          <RadioButton x:Name="NavPlay" Style="{StaticResource SideNavStyle}" GroupName="Nav" Content="Play" Tag="&#xE768;" IsChecked="True" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavOverview" Style="{StaticResource SideNavStyle}" GroupName="Nav" Content="Overview" Tag="&#xE9D9;" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavSettings" Style="{StaticResource SideNavStyle}" GroupName="Nav" Content="Settings" Tag="&#xE713;" Checked="Nav_Checked" />
+          <RadioButton x:Name="NavDiagnostics" Style="{StaticResource SideNavStyle}" GroupName="Nav" Content="Diagnostics" Tag="&#xE9CE;" Checked="Nav_Checked" />
+        </StackPanel>
+        <StackPanel DockPanel.Dock="Bottom" VerticalAlignment="Bottom">
+          <StackPanel Orientation="Horizontal">
+            <Ellipse x:Name="NavDot" Width="8" Height="8" VerticalAlignment="Center" />
+            <TextBlock x:Name="NavStatusText" FontSize="11.5" Foreground="{DynamicResource SecondaryText}" Margin="8,0,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+
+    <Grid Grid.Row="1" Grid.Column="1" Margin="24,18,24,18">
+      <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+      <!-- A newer launcher on the server: shown on every page until the player installs it. -->
+      <Border x:Name="UpdateBanner" Visibility="Collapsed" Margin="0,0,0,14" Padding="16,12" CornerRadius="12"
+              Background="{DynamicResource ThemeBrush_FF2A1838_Background}" BorderBrush="{DynamicResource ThemeBrush_FF9B5CE0_BorderBrush}" BorderThickness="1">
+        <Grid>
+          <StackPanel Margin="0,0,150,0" VerticalAlignment="Center">
+            <TextBlock x:Name="UpdateBannerTitle" FontSize="13" FontWeight="Bold" />
+            <TextBlock x:Name="UpdateBannerText" FontSize="11.5" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+          </StackPanel>
+          <Button Style="{StaticResource ActionButtonStyle}" Content="DOWNLOAD" Width="140" Height="38" HorizontalAlignment="Right" Click="DownloadUpdateButton_Click" />
+        </Grid>
+      </Border>
+      <!-- PLAY -->
+      <Grid x:Name="PlayPage" Grid.Row="1">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Border Style="{StaticResource CardBorderStyle}" Padding="22">
+          <StackPanel>
+            <TextBlock x:Name="GameTitle" FontSize="20" FontWeight="Bold" />
+            <TextBlock Text="Online on the Anti Revival server" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,16" />
+            <TextBlock Text="ACCOUNT" Style="{StaticResource FieldLabelStyle}" />
+            <ComboBox x:Name="AccountComboBox" Style="{StaticResource DarkEditableComboBoxStyle}" Height="42"
+                      ToolTip="Pick your account or type a new name (3–16 letters, digits, _ . -). Each account has its own club." />
+            <Grid Margin="0,16,0,0">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+              <Button x:Name="PlayButton" Style="{StaticResource ActionButtonStyle}" Height="50" FontSize="15" Content="PLAY" Click="PlayButton_Click" />
+              <Button x:Name="StopButton" Grid.Column="1" Style="{StaticResource SecondaryActionButtonStyle}" Height="50" Width="110" Margin="10,0,0,0" Content="STOP" Click="StopButton_Click" />
+            </Grid>
+            <Grid x:Name="GameMissingRow" Margin="0,12,0,0">
+              <TextBlock x:Name="GameMissingText" Foreground="{DynamicResource WarningBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,110,0" VerticalAlignment="Center" />
+              <Button Style="{StaticResource SettingsButtonStyle}" Content="Find game…" HorizontalAlignment="Right" Click="BrowseGameButton_Click" />
+            </Grid>
+          </StackPanel>
+        </Border>
+        <Border Grid.Row="1" Margin="0,14,0,0" Style="{StaticResource CardBorderStyle}" Padding="18,14">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="StatusDot" Width="9" Height="9" VerticalAlignment="Center" />
+              <TextBlock x:Name="StatusText" FontSize="13" FontWeight="SemiBold" Margin="10,0,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+            <ScrollViewer Grid.Row="1" Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
+              <StackPanel>
+                <TextBlock x:Name="ErrorText" Foreground="{DynamicResource DangerBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,0,0,8" />
+                <ItemsControl x:Name="StepsList" ItemTemplate="{StaticResource StepRowTemplate}" />
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+        </Border>
+      </Grid>
+
+      <!-- OVERVIEW -->
+      <Grid x:Name="OverviewPage" Grid.Row="1" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <Grid>
+          <StackPanel>
+            <TextBlock x:Name="OverviewTitle" FontSize="20" FontWeight="Bold" />
+            <TextBlock x:Name="OverviewSourceText" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+            <ComboBox x:Name="OverviewAccountComboBox" Style="{StaticResource DarkComboBoxStyle}" Width="170" Height="36" SelectionChanged="OverviewAccount_Changed" />
+            <Button x:Name="RefreshOverviewButton" Style="{StaticResource SettingsButtonStyle}" Content="Refresh" Margin="8,0,0,0" Click="RefreshOverviewButton_Click" />
+          </StackPanel>
+        </Grid>
+        <UniformGrid x:Name="OverviewStats" Grid.Row="1" Columns="4" Margin="0,16,0,0" />
+        <Border Grid.Row="2" Margin="0,14,0,0" Style="{StaticResource CardBorderStyle}" Padding="18,12">
+          <DockPanel>
+            <TextBlock DockPanel.Dock="Top" Text="RECENT MATCHES" Style="{StaticResource FieldLabelStyle}" />
+            <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="OverviewMatches" /></ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+
+      <!-- SETTINGS -->
+      <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+          <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Each game keeps its own settings." FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,14" />
+          <Border Style="{StaticResource CardBorderStyle}" Padding="20" Margin="0,0,0,12">
+            <Grid>
+              <StackPanel Margin="0,0,170,0">
+                <TextBlock Text="Updates" FontSize="15" FontWeight="Bold" />
+                <TextBlock x:Name="UpdateStatusText" FontSize="11.5" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,4,0,0" />
+              </StackPanel>
+              <Button x:Name="CheckUpdatesButton" Style="{StaticResource SettingsButtonStyle}" Content="Check for updates" Width="160" HorizontalAlignment="Right" VerticalAlignment="Center" Click="CheckUpdatesButton_Click" />
+            </Grid>
+          </Border>
+          <Border Style="{StaticResource CardBorderStyle}" Padding="20" Margin="0,0,0,12">
+            <StackPanel>
+              <TextBlock Text="FIFA 21" FontSize="15" FontWeight="Bold" Margin="0,0,0,10" />
+              <CheckBox x:Name="Fifa21SteamCheckBox" Content="Start FIFA 21 through Steam" Foreground="{DynamicResource PrimaryText}" Click="SteamCheckBox_Click" />
+              <TextBlock x:Name="Fifa21SteamStatus" FontSize="11.5" Margin="22,4,0,12" TextWrapping="Wrap" />
+              <TextBlock Text="GAME FILE" Style="{StaticResource FieldLabelStyle}" />
+              <Grid>
+                <TextBlock x:Name="Fifa21PathText" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,100,0" VerticalAlignment="Center" />
+                <Button Style="{StaticResource SettingsButtonStyle}" Content="Change…" HorizontalAlignment="Right" Tag="21" Click="BrowseGameButton_Click" />
+              </Grid>
+            </StackPanel>
+          </Border>
+          <Border Style="{StaticResource CardBorderStyle}" Padding="20">
+            <StackPanel>
+              <TextBlock Text="FIFA 20" FontSize="15" FontWeight="Bold" Margin="0,0,0,10" />
+              <CheckBox x:Name="Fifa20SteamCheckBox" Content="Start FIFA 20 through Steam" Foreground="{DynamicResource PrimaryText}" Click="SteamCheckBox_Click" />
+              <TextBlock x:Name="Fifa20SteamStatus" FontSize="11.5" Margin="22,4,0,12" TextWrapping="Wrap" />
+              <TextBlock Text="GAME FILE" Style="{StaticResource FieldLabelStyle}" />
+              <Grid>
+                <TextBlock x:Name="Fifa20PathText" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,0,100,0" VerticalAlignment="Center" />
+                <Button Style="{StaticResource SettingsButtonStyle}" Content="Change…" HorizontalAlignment="Right" Tag="20" Click="BrowseGameButton_Click" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- DIAGNOSTICS -->
+      <Grid x:Name="DiagnosticsPage" Grid.Row="1" Visibility="Collapsed">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+        <StackPanel>
+          <TextBlock Text="Diagnostics" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Checks this PC, the games and the connection to the Anti Revival server." FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,0" />
+        </StackPanel>
+        <WrapPanel Grid.Row="1" Margin="0,14,0,0">
+          <Button x:Name="RunDiagnosticsButton" Style="{StaticResource ActionButtonStyle}" Height="40" Width="170" Content="RUN DIAGNOSTICS" Click="RunDiagnosticsButton_Click" />
+          <Button x:Name="CloseGameButton" Style="{StaticResource SecondaryActionButtonStyle}" Height="40" Width="190" Margin="10,0,0,0" Content="Close game &amp; clean up" Click="CloseGameButton_Click" />
+          <Button Style="{StaticResource SecondaryActionButtonStyle}" Height="40" Width="120" Margin="10,0,0,0" Content="Open logs" Click="OpenLogsButton_Click" />
+        </WrapPanel>
+        <Border Grid.Row="2" Margin="0,14,0,0" Style="{StaticResource CardBorderStyle}" Padding="18,14">
+          <DockPanel>
+            <TextBlock x:Name="DiagnosticsTitle" DockPanel.Dock="Top" FontSize="13" FontWeight="SemiBold" Text="Press Run diagnostics." TextWrapping="Wrap" />
+            <ScrollViewer Margin="0,10,0,0" VerticalScrollBarVisibility="Auto">
+              <ItemsControl x:Name="DiagnosticsList" ItemTemplate="{StaticResource StepRowTemplate}" />
+            </ScrollViewer>
+          </DockPanel>
+        </Border>
+      </Grid>
+    </Grid>
   </Grid>
 </Window>

@@ -67,6 +67,12 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     {
         this.runtimeRoot = runtimeRoot;
         Directory.CreateDirectory(LogsRoot);
+        // The VPS launcher always knows its server, so the Overview can be read before Play.
+        if (VpsEdition.Enabled && VpsEdition.Code(true) is { Length: > 0 } code)
+        {
+            try { if (ParseInvite(code) is ({ Count: > 0 } hosts, _, { } token)) overviewEndpoint = (hosts[0], token, null); }
+            catch (FormatException) { }
+        }
     }
 
     public event Action? StateChanged;
@@ -433,10 +439,10 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         var checks = new List<ServiceCheck>
         {
             await Check("TLS redirector", true, () => NetProbe.RedirectorAsync(host, 42230)),
-            await Check("Blaze / Fire2", true, () => NetProbe.BlazePingAsync(host, 44321)),
-            await Check("FUT HTTP", true, async () => { var r = await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:8090/"); return r.Status == 200 ? $"{host}:8090 HTTP 200" : throw new InvalidDataException($"HTTP {r.Status}"); }),
+            await Check("Blaze / Fire2", true, () => NetProbe.BlazePingAsync(host, VpsEdition.Fifa21Port(44321))),
+            await Check("FUT HTTP", true, async () => { var r = await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:{VpsEdition.Fifa21Port(8090)}/"); return r.Status == 200 ? $"{host}:{VpsEdition.Fifa21Port(8090)} HTTP 200" : throw new InvalidDataException($"HTTP {r.Status}"); }),
             await Check("QoS UDP", true, () => NetProbe.QosUdpAsync(host, QosUdpPort)),
-            await Check("SSF / EASW", false, async () => $"{host}:10853 HTTP {(await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:10853/")).Status}, {host}:42232 HTTP {(await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:42232/")).Status}"),
+            await Check("SSF / EASW", false, async () => $"{host}:{VpsEdition.Fifa21Port(10853)} HTTP {(await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:{VpsEdition.Fifa21Port(10853)}/")).Status}, {host}:{VpsEdition.Fifa21Port(42232)} HTTP {(await NetProbe.HttpAsync(HttpMethod.Get, $"http://{host}:{VpsEdition.Fifa21Port(42232)}/")).Status}"),
             new ServiceCheck("Gameplay relay", false, true, $"UDP {RelayPortStart}-{relayPortEndForSession} is allocated by the host only when a match is made; it cannot be tested before matchmaking"),
         };
         // The server identifies players by peer IPv4 (peer-IP mode) and refuses a second Blaze connection for a player that is
@@ -491,7 +497,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
 
         SetGuest(GuestState.Connecting, $"Starting the local FIFA 21 endpoints for {host}…", direct);
         bool hostIsThisPc = IsThisPc(host);
-        var forward = new PortForwarder(host) { Log = Log, Connected = port => ForwardConnected?.Invoke(port), Route = hostIsThisPc ? RouteSamePcGuest : null };
+        var forward = new PortForwarder(host) { Log = Log, Connected = port => ForwardConnected?.Invoke(port), Route = hostIsThisPc ? RouteSamePcGuest : null, RemotePort = VpsEdition.Fifa21Port };
         forward.Start(TcpServices.Select(s => s.Port), [QosUdpPort], skipIfLocalAlreadyServes: hostIsThisPc);
         forwarder = forward;
         GuestHost = host;
@@ -719,9 +725,8 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
 
     /// <summary>The VPS launcher's "server unreachable" text: no host to check, so name what usually blocks it.</summary>
     internal static string VpsUnreachable(IEnumerable<string> tried) =>
-        "The Anti Revival server did not answer (" + string.Join(" | ", tried) + "). Either the server's game ports are closed " +
-        "(the owner opens them in Azure, see DEPLOY-VPS.md) or a VPN on this PC is in the way: turn the VPN off or let the server " +
-        "address bypass it, then press Play again.";
+        "The Anti Revival server did not answer (" + string.Join(" | ", tried) + "). The server may be down, or a VPN or firewall " +
+        "on this PC is in the way: turn the VPN off (or let the server address bypass it), then press Play again. Diagnostics shows what is blocked.";
 
     /// <summary>
     /// Claims <paramref name="account"/> on the host at <paramref name="address"/> for the address this PC dials it from, which is
@@ -752,7 +757,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         using var http = SourceBoundHttp(source, TimeSpan.FromSeconds(30));
         var body = new JsonObject { ["token"] = token, ["account"] = account };
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
-        using HttpResponseMessage response = await http.PostAsync($"http://{address}:8090/antirevival/v1/account", content);
+        using HttpResponseMessage response = await http.PostAsync($"http://{address}:{VpsEdition.Fifa21Port(8090)}/antirevival/v1/account", content);
         string text = await response.Content.ReadAsStringAsync();
         JsonObject? reply = null;
         try { reply = JsonNode.Parse(text) as JsonObject; } catch (JsonException) { }
@@ -808,7 +813,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     public string OverviewCachePath => Path.Combine(DataRoot, "overview-cache.json");
 
     /// <summary>True while this launcher hosts or is joined to a FIFA 21 host it can read the Overview from.</summary>
-    public bool CanFetchOverview => overviewEndpoint is not null && (IsHostRunning || IsGuestConnected);
+    public bool CanFetchOverview => overviewEndpoint is not null && (IsHostRunning || IsGuestConnected || VpsEdition.Enabled);
 
     /// <summary>
     /// Reads the Overview from the host server (<c>GET /antirevival/v1/overview</c> with the claim token) and saves it as
@@ -816,10 +821,10 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     /// </summary>
     public async Task<JsonObject> FetchOverviewAsync()
     {
-        if (overviewEndpoint is not { } endpoint || !(IsHostRunning || IsGuestConnected))
+        if (overviewEndpoint is not { } endpoint || !CanFetchOverview)
             throw new InvalidOperationException("Host or join a FIFA 21 session to read the latest match history from the host.");
         using HttpClient http = SourceBoundHttp(endpoint.Source, TimeSpan.FromSeconds(12));
-        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{endpoint.Address}:8090/antirevival/v1/overview");
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"http://{endpoint.Address}:{VpsEdition.Fifa21Port(8090)}/antirevival/v1/overview");
         request.Headers.Add("X-AntiRevival-Token", endpoint.Token);
         using HttpResponseMessage response = await http.SendAsync(request);
         string body = await response.Content.ReadAsStringAsync();
@@ -831,7 +836,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         var saved = new JsonObject
         {
             ["fetchedAt"] = DateTimeOffset.Now.ToString("O"),
-            ["source"] = IsHostRunning ? "this PC (you are hosting)" : $"host {endpoint.Address}",
+            ["source"] = IsHostRunning ? "this PC (you are hosting)" : VpsEdition.Enabled ? "the Anti Revival server" : $"host {endpoint.Address}",
             ["data"] = data,
         };
         Directory.CreateDirectory(DataRoot);
@@ -1008,9 +1013,12 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                 hosts = HostAddressOverride.Prioritize(hosts, preferredHost);
                 Step("Host address", true, $"trying {preferredHost} before the other addresses in the invite");
             }
-            List<HostAddressOption> local = Fifa20OnlineManager.GetAddressOptions(mode);
-            if (local.Count == 0) StepFail("Network", Fifa20OnlineManager.NoAddressMessage(mode));
-            Step("Network", true, $"{(mode == NetworkMode.ZeroTier ? "ZeroTier" : "LAN")} mode, this PC {local[0].Address} ({local[0].InterfaceName})");
+            if (!VpsEdition.Enabled)
+            {
+                List<HostAddressOption> local = Fifa20OnlineManager.GetAddressOptions(mode);
+                if (local.Count == 0) StepFail("Network", Fifa20OnlineManager.NoAddressMessage(mode));
+                Step("Network", true, $"{(mode == NetworkMode.ZeroTier ? "ZeroTier" : "LAN")} mode, this PC {local[0].Address} ({local[0].InterfaceName})");
+            }
             string? zeroTierBlocker = null;
             if (mode == NetworkMode.ZeroTier && await NetworkPath.KeepZeroTierOutsideTunnelAsync() is { } path)
             {
@@ -1018,7 +1026,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                 if (!path.Ok) zeroTierBlocker = path.Detail;
             }
             List<string> candidates = Fifa20OnlineManager.AddressesForMode(hosts, mode, preferredHost);
-            if (candidates.Count == 0) StepFail("Path to host", Fifa20OnlineManager.NoHostAddressMessage(mode, hosts));
+            if (candidates.Count == 0) StepFail(Fifa20OnlineManager.PathStep, Fifa20OnlineManager.NoHostAddressMessage(mode, hosts));
             bool samePc = false;
             if (candidates.FirstOrDefault(IsThisPc) is { } own)
             {
@@ -1032,7 +1040,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                                           $"({SamePcGuestSource} to {SamePcServerAddress}, loopback only)");
                 }
                 else if (NewestGame() is { } running)
-                    StepFail("Path to host",
+                    StepFail(Fifa20OnlineManager.PathStep,
                         $"The host in this code is this PC ({own}) and FIFA 21 is already running here (PID {running.Id}), but no other " +
                         "Anti Revival launcher on this PC is hosting it. Close that FIFA 21, or host from one launcher and join from a second one.");
             }
@@ -1041,7 +1049,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             string? silentZeroTierHost = null;
             foreach (string address in candidates)
             {
-                Step("Path to host", null, samePc ? $"checking the host's same-PC listeners ({SamePcServerAddress} from {SamePcGuestSource}: TLS redirector, Blaze, FUT, QoS)"
+                Step(Fifa20OnlineManager.PathStep, null, samePc ? $"checking the host's same-PC listeners ({SamePcServerAddress} from {SamePcGuestSource}: TLS redirector, Blaze, FUT, QoS)"
                                                   : $"checking {address} (TLS redirector, Blaze, FUT, QoS)");
                 // A same-PC guest checks the path its own game will use: the host's game already plays from this PC's LAN
                 // address, so a check from there would be (correctly) refused as a second connection of that player.
@@ -1051,13 +1059,13 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                 if (mode == NetworkMode.ZeroTier && NetworkPath.NothingAnswered(checks.Where(c => c.Required).Select(c => c.Detail))) silentZeroTierHost ??= address;
             }
             if (chosen.Length == 0 && silentZeroTierHost is not null)
-                StepFail("Path to host", NetworkPath.ZeroTierUnreachable(silentZeroTierHost, zeroTierBlocker));
+                StepFail(Fifa20OnlineManager.PathStep, NetworkPath.ZeroTierUnreachable(silentZeroTierHost, zeroTierBlocker));
             if (chosen.Length == 0)
-                StepFail("Path to host", VpsEdition.Enabled ? VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
+                StepFail(Fifa20OnlineManager.PathStep, VpsEdition.Enabled ? VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
                                          (mode == NetworkMode.ZeroTier
                                              ? " Check that the host is still hosting and that its Firewall step passed."
                                              : " Check that the host is still hosting and that its firewall and router steps passed."));
-            Step("Path to host", true, $"{chosen} answers on every required FIFA 21 service");
+            Step(Fifa20OnlineManager.PathStep, true, $"{chosen} answers on every required FIFA 21 service");
 
             Step("Host trust anchor", null, $"checking the code's trust anchor against {chosen}'s redirector certificate");
             string? mismatch = await VerifyAnchorAsync(chosen, anchor);

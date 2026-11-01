@@ -10,9 +10,8 @@ using System.Windows;
 namespace AntiRevival.Launcher;
 
 /// <summary>
-/// The launcher exe. It only prepares a runtime (<see cref="SingleFileBootstrap"/>) and opens the main window from that
-/// runtime's app library (launcher\AntiRevival.Launcher.App.dll), so the updater can change the launcher's windows,
-/// services and data without replacing this exe.
+/// The launcher exe: shows the start screen while its bundled runtime is ready (<see cref="SingleFileBootstrap"/>), then
+/// opens the main window from that runtime's app library (launcher\AntiRevival.Launcher.App.dll).
 /// </summary>
 public partial class App : Application
 {
@@ -41,8 +40,8 @@ public partial class App : Application
             string logPath = Path.Combine(AppPaths.BootstrapLogs, "bootstrap.log");
             SingleFileBootstrap.Log(error.ToString());
             bootstrap.Close();
-            MessageBox.Show($"Anti Revival could not prepare the bundled runtime. No service was started.\n\n{error.Message}\n\nDetails: {logPath}",
-                "Anti Revival — Bootstrap Error", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Anti Revival could not start.\n\n{error.Message}\n\nDetails: {logPath}",
+                "Anti Revival", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

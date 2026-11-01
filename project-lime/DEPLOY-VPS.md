@@ -7,35 +7,46 @@ to start a match without their own relay, and the VPS launcher edition only join
 | Part | Where |
 |---|---|
 | Source of truth | this folder, `github.com/kevthedev10/project-lime` (`main`); proposed to `github.com/not-lime/pifa21` as PR #10 (branch `feat/project-lime-platform`, never `main`) |
-| Player launcher | the one launcher: GitHub release `v4.0.0` of `github.com/kevthedev10/project-lime` (built into `source\SEND TO PLAYERS\4.0.0`): FIFA 20 + FIFA 21, account + Play, no updater, no LAN/ZeroTier, every account (kevin, regeed, kxyn, Cesar, jake, Lime, or a typed name) |
-| VPS services | systemd: `ar21-server`, `ar21-redirector`, `ar20-server`, `postgresql` (PostgreSQL 18) |
+| Player launcher | the one launcher, downloaded from the VPS: `http://20.217.82.57/launcher/` (`latest.json` + `Anti-Revival-Launcher.exe`; the launcher checks it at start and in Settings → Check for updates). Also GitHub release `v4.0.2` of `github.com/kevthedev10/project-lime` (private: owner only). FIFA 20 + FIFA 21, account + Play, Overview, Settings (Steam, game files), Diagnostics; every account (kevin, regeed, kxyn, Cesar, jake, Lime, or a typed name) |
+| VPS services | systemd: `ar21-server`, `ar21-redirector`, `ar20-server`, `ar-downloads`, `postgresql` (PostgreSQL 18) |
 | VPS secrets | `/etc/antirevival/fifa21.env`, `/etc/antirevival/fifa20.env` (root:antirevival, mode 640) — never in Git |
 
 ## 1. What runs on the VPS
 
-| Service | Program | Ports (public) |
+| Service | Program | Ports (public → where it listens) |
 |---|---|---|
-| `ar21-server` | FIFA 21 server (C#, Linux build of `fifa21-server-src`), PostgreSQL database `ar21` | TCP 44321 Blaze, 8090 FUT, 42232 EASW, 10853 SSF, 17502 QoS; UDP 17502 QoS, 31000-31019 relay |
+| `ar21-server` | FIFA 21 server (C#, Linux build of `fifa21-server-src`), PostgreSQL database `ar21` | TCP 18443 → Blaze 44321, 18444 → FUT 8090, 18445 → EASW 42232, 18446 → SSF 10853, 17502 QoS; UDP 17502 QoS, 31000-31019 relay |
 | `ar21-redirector` | FIFA 21 TLS redirector | TCP 42230 |
-| `ar20-server` | FIFA 20 server (Python 3.12 venv, `fifa20-online`), PostgreSQL database `antirevival20` | TCP 44322 bridge; UDP 17503 QoS, 31100-31119 relay |
+| `ar20-server` | FIFA 20 server (Python 3.12 venv, `fifa20-online`), PostgreSQL database `antirevival20` | TCP 443 → bridge 44322; UDP 31099 QoS, 31050-31069 relay (`host-settings.json`: `advertised_qos_port`, `gameplay_relay_port_start/end`) |
+| `ar-downloads` | launcher downloads and `latest.json` (`deploy/linux/install-downloads.sh`) | TCP 80 |
 | Admin Panel FIFA 21 | inside `ar21-server` | loopback 127.0.0.1:18448 only |
 | Admin Panel FIFA 20 | inside `ar20-server` | loopback 127.0.0.1:18460 only |
 
-Files: `/opt/antirevival/fifa21/{bin,data,certs,config,runtime}` and `/opt/antirevival/fifa20/{venv,fifa20-online,home}`,
-owned by the system user `antirevival`. The servers' TLS certificates were generated on the VPS (`generate-certs`,
-`host-prepare`); the launcher's built-in codes carry their public parts.
+The "→" ports are forwarded by `deploy/linux/vps-port-map.sh` (iptables NAT in `/etc/ufw/before.rules`, kept across reboots), so
+the servers keep their own ports while the public side fits the Azure rules. The launcher knows the public ports
+(`VpsEdition.Fifa21Port`, the AR20 code's port 443, `VpsFifa20QosPort` 31099); the game itself only talks to 127.0.0.1.
 
-**Firewalls.** The VPS (ufw) allows only SSH 22 and the game ports above. **Azure's network security group must allow
-the same inbound ports** (Azure portal → the VM → Networking → Add inbound port rule):
+Files: `/opt/antirevival/fifa21/{bin,data,certs,config,runtime}`, `/opt/antirevival/fifa20/{venv,fifa20-online,home}` and
+`/opt/antirevival/downloads/launcher`, owned by the system user `antirevival`. The servers' TLS certificates were generated
+on the VPS (`generate-certs`, `host-prepare`); the launcher's built-in codes carry their public parts.
+
+**Firewalls.** The VPS (ufw) allows only SSH 22 and the ports above. The Azure network security group (owner's rules,
+2026-11-01) lets in exactly what is needed:
 
 | Name | Protocol | Ports |
 |---|---|---|
-| ar-fifa21-tcp | TCP | 42230,44321,8090,42232,10853,17502 |
-| ar-fifa21-udp | UDP | 17502,31000-31019 |
-| ar-fifa20-tcp | TCP | 44322 |
-| ar-fifa20-udp | UDP | 17503,31100-31119 |
+| HTTP / HTTPS | TCP | 80, 443 |
+| gametcp | TCP | 42230, 18443-18446, 17502 |
+| gameudp | UDP | 17502, 31000-31099 |
+
+**Players behind a VPN.** A VPN/proxy tunnel (NekoRay TUN, …) makes every game packet take the proxy's detour: measured
+2026-11-01, 665 ms median UDP and 2.5 s per FUT request through NekoRay, against 88 ms and 0.18 s direct. On Play the
+launcher adds a host route that sends only the server's address through the physical adapter (one Windows approval; gone
+after a restart); Diagnostics shows the route.
 
 ## 2. Admin Panels (owner)
+
+**One click:** run `tools\Owner Tools\Open Admin Panels (VPS).cmd` (needs the owner key `%USERPROFILE%\.ssh\antirevival_vps`); it opens the tunnel and both panels, and closing its window closes the tunnel.
 
 The panels listen only on the VPS itself; reach them through an encrypted SSH tunnel (no public web port, so no HTTPS
 certificate is needed):
@@ -79,11 +90,17 @@ The launcher (Play only, every account, FIFA 20 + FIFA 21; the publish script re
 ```powershell
 cd source
 $env:VpsFifa21Code = '<AR21 code of the VPS>'      # AR21:20.217.82.57:<gos2015 modulus>:<ULTIMATETEAM21_ACCOUNT_CLAIM_TOKEN>
-$env:VpsFifa20Code = '<AR20 account code of the VPS>'   # the accountCode printed by host-prepare on the VPS
-$env:VpsFifa20QosPort = '17503'
-.\Publish-AntiRevival-Launcher.ps1 -Version 4.0.1 -OutputDirectory 'SEND TO PLAYERS\4.0.1'
+$env:VpsFifa20Code = '<AR20 account code of the VPS>'   # the accountCode printed by host-prepare on the VPS, with its port changed to 443
+$env:VpsFifa20QosPort = '31099'
+.\Publish-AntiRevival-Launcher.ps1 -Version 4.0.3 -OutputDirectory 'SEND TO PLAYERS\4.0.3'
 ```
 The codes come from the VPS (they are not stored in Git).
+
+**Release it to players:** copy the exe to the VPS and announce it; every launcher shows the update at its next start.
+```bash
+sudo install -m 644 -o antirevival "Anti Revival Launcher.exe" /opt/antirevival/downloads/launcher/Anti-Revival-Launcher.exe
+echo '{"version":"4.0.3","download":"http://20.217.82.57/launcher/Anti-Revival-Launcher.exe","notes":"What changed."}' | sudo tee /opt/antirevival/downloads/launcher/latest.json
+```
 
 Tests: `dotnet test` in `source\launcher-tests`; `python -m unittest discover -s fifa20-tests` in `source`;
 FIFA 21 server: `dotnet test tests/Aurora21.UltimateTeam.Tests` in `source\fifa21-server-src`

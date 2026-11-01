@@ -112,7 +112,7 @@ internal static class RuntimeStore
     /// the SHA-256 of its manifest), and every file of the manifest exists with the listed length and SHA-256.
     /// </summary>
     public static async Task<bool> VerifyAsync(string directory, string? expectedComplete, CancellationToken cancellationToken,
-        IProgress<(long Done, long Total)>? progress = null)
+        IProgress<(long Done, long Total)>? progress = null, bool hashFiles = true)
     {
         try
         {
@@ -128,7 +128,7 @@ internal static class RuntimeStore
             {
                 string path = FileIn(directory, item.Path);
                 if (!File.Exists(path) || new FileInfo(path).Length != item.Length) return false;
-                if (!string.Equals(await HashFileAsync(path, cancellationToken), item.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
+                if (hashFiles && !string.Equals(await HashFileAsync(path, cancellationToken), item.Sha256, StringComparison.OrdinalIgnoreCase)) return false;
                 done += item.Length;
                 progress?.Report((done, total));
             }
