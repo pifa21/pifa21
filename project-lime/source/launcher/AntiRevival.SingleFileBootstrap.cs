@@ -12,8 +12,7 @@ using System.Windows.Media;
 namespace AntiRevival.Launcher;
 
 /// <summary>
-/// Chooses and prepares the runtime this launcher exe runs: the newest verified update installed by the updater
-/// (<see cref="RuntimeStore"/>), or else the runtime bundled in this exe, extracted once into
+/// Prepares the runtime this launcher exe runs: the runtime bundled in this exe, extracted once into
 /// components\&lt;payload SHA-256&gt; and verified file by file.
 /// </summary>
 internal static class SingleFileBootstrap
@@ -32,25 +31,9 @@ internal static class SingleFileBootstrap
         return RuntimeStore.ParseVersion(reader.ReadToEnd())?.Version;
     }
 
-    public static async Task<string> PrepareAsync(IProgress<string> progress, CancellationToken cancellationToken)
-    {
-        Version? bundled = BundledVersion();
-        string? active = RuntimeStore.ReadActive();
-        if (active is not null && RuntimeStore.ReadVersion(active) is { } installed)
-        {
-            if (installed.StubApi > RuntimeStore.StubApi)
-                Log($"Installed update {installed.Version} needs a newer launcher (API {installed.StubApi}); using the bundled runtime.");
-            else if (bundled is not null && installed.Version <= bundled)
-                Log($"Bundled runtime {bundled} is not older than installed update {installed.Version}; using the bundled runtime.");
-            else
-            {
-                progress.Report($"Checking installed update {installed.Version}…");
-                if (await RuntimeStore.VerifyAsync(active, null, cancellationToken)) return active;
-                Log($"Installed update {installed.Version} in {active} failed its integrity check; using the bundled runtime. Run the updater again to repair it.");
-            }
-        }
-        return await PrepareBundledAsync(progress, cancellationToken);
-    }
+    // No updater (owner, 2026-11-01): the launcher always runs the runtime bundled in this exe; a new version is a new exe.
+    public static Task<string> PrepareAsync(IProgress<string> progress, CancellationToken cancellationToken) =>
+        PrepareBundledAsync(progress, cancellationToken);
 
     public static void Log(string message)
     {

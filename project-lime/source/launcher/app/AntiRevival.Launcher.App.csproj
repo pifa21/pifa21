@@ -18,12 +18,11 @@
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>
-    <Page Include="..\AntiRevival.MainWindow.xaml" Link="AntiRevival.MainWindow.xaml" />
+    <Page Include="..\AntiRevival.PlayWindow.xaml" Link="AntiRevival.PlayWindow.xaml" />
     <Page Include="..\AntiRevival.Theme.xaml" Link="AntiRevival.Theme.xaml" />
     <Page Include="..\AntiRevival.Theme.Light.xaml" Link="AntiRevival.Theme.Light.xaml" />
-    <Compile Include="..\AntiRevival.MainWindow.xaml.cs" Link="AntiRevival.MainWindow.xaml.cs" />
+    <Compile Include="..\AntiRevival.PlayWindow.xaml.cs" Link="AntiRevival.PlayWindow.xaml.cs" />
     <Compile Include="..\AntiRevival.LauncherEntry.cs" Link="AntiRevival.LauncherEntry.cs" />
-    <Compile Include="..\AntiRevival.MainWindow.Panels.cs" Link="AntiRevival.MainWindow.Panels.cs" />
     <Compile Include="..\AntiRevival.SupportTools.cs" Link="AntiRevival.SupportTools.cs" />
     <Compile Include="..\AntiRevival.AdminPanel.cs" Link="AntiRevival.AdminPanel.cs" />
     <Compile Include="..\AntiRevival.ClubSync.cs" Link="AntiRevival.ClubSync.cs" />

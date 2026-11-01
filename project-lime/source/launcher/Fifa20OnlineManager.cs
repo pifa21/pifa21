@@ -1462,7 +1462,7 @@ internal sealed class Fifa20OnlineManager : IDisposable
             }
             tried.Add($"{address}: {probe.Checks.FirstOrDefault(c => c.Required && !c.Ok)?.Detail ?? probe.Error}");
         }
-        Fail("Path to host", "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
+        Fail("Path to host", VpsEdition.Enabled ? Fifa21OnlineManager.VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
                              " Check that the host is still hosting, that its firewall step passed, and (for internet play) that its router step or relay succeeded.");
         return "";
     }

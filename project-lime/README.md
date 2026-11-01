@@ -6,7 +6,7 @@ refuse a match without their own relay.
 
 | Folder | What |
 |---|---|
-| `source/launcher`, `source/updater` | The Windows launcher (Play only, every account) and its updater |
+| `source/launcher` | The Windows launcher: choose FIFA 21/20 and an account, press Play (no updater; new versions are new exes) |
 | `source/fifa21-server-src` | FIFA 21 server (C#, .NET 10), Admin Panel (React), database migrations 001-217 |
 | `source/fifa20-online` | FIFA 20 server (Python), FIFA 20 Admin Panel |
 | `deploy/linux` | VPS service, backup and install scripts |

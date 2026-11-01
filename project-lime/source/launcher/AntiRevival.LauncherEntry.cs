@@ -18,6 +18,6 @@ public static class LauncherEntry
         Application application = Application.Current;
         if (!application.Resources.MergedDictionaries.Any(dictionary => dictionary.Source == ThemeUri))
             application.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = ThemeUri });
-        return new MainWindow(runtimeRoot);
+        return new PlayWindow(runtimeRoot);
     }
 }

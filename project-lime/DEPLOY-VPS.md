@@ -6,8 +6,8 @@ to start a match without their own relay, and the VPS launcher edition only join
 
 | Part | Where |
 |---|---|
-| Source of truth | this folder, Git branch `integration/project-lime` of `github.com/not-lime/pifa21` (never `main`) |
-| Player launcher | the one launcher: GitHub release `v3.1.15` of `github.com/kevthedev10/project-lime` (built into `source\SEND TO PLAYERS\3.1.15`): FIFA 20 + FIFA 21, Play only, every account (kevin, regeed, kxyn, Cesar, jake, Lime, or a typed name) |
+| Source of truth | this folder, `github.com/kevthedev10/project-lime` (`main`); proposed to `github.com/not-lime/pifa21` as PR #10 (branch `feat/project-lime-platform`, never `main`) |
+| Player launcher | the one launcher: GitHub release `v4.0.0` of `github.com/kevthedev10/project-lime` (built into `source\SEND TO PLAYERS\4.0.0`): FIFA 20 + FIFA 21, account + Play, no updater, no LAN/ZeroTier, every account (kevin, regeed, kxyn, Cesar, jake, Lime, or a typed name) |
 | VPS services | systemd: `ar21-server`, `ar21-redirector`, `ar20-server`, `postgresql` (PostgreSQL 18) |
 | VPS secrets | `/etc/antirevival/fifa21.env`, `/etc/antirevival/fifa20.env` (root:antirevival, mode 640) — never in Git |
 
@@ -81,7 +81,7 @@ cd source
 $env:VpsFifa21Code = '<AR21 code of the VPS>'      # AR21:20.217.82.57:<gos2015 modulus>:<ULTIMATETEAM21_ACCOUNT_CLAIM_TOKEN>
 $env:VpsFifa20Code = '<AR20 account code of the VPS>'   # the accountCode printed by host-prepare on the VPS
 $env:VpsFifa20QosPort = '17503'
-.\Publish-AntiRevival-Launcher.ps1 -Version 3.1.16 -OutputDirectory 'SEND TO PLAYERS\3.1.16'
+.\Publish-AntiRevival-Launcher.ps1 -Version 4.0.1 -OutputDirectory 'SEND TO PLAYERS\4.0.1'
 ```
 The codes come from the VPS (they are not stored in Git).
 

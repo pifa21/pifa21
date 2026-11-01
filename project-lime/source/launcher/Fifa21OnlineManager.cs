@@ -717,6 +717,12 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     /// <summary>Null when valid, otherwise why (the same rule the server applies).</summary>
     public static string? AccountProblem(string account) => AccountProfiles.Problem(account);
 
+    /// <summary>The VPS launcher's "server unreachable" text: no host to check, so name what usually blocks it.</summary>
+    internal static string VpsUnreachable(IEnumerable<string> tried) =>
+        "The Anti Revival server did not answer (" + string.Join(" | ", tried) + "). Either the server's game ports are closed " +
+        "(the owner opens them in Azure, see DEPLOY-VPS.md) or a VPN on this PC is in the way: turn the VPN off or let the server " +
+        "address bypass it, then press Play again.";
+
     /// <summary>
     /// Claims <paramref name="account"/> on the host at <paramref name="address"/> for the address this PC dials it from, which is
     /// the address its game's connections arrive from. The server derives the account's identity from its name (lower case),
@@ -1047,7 +1053,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             if (chosen.Length == 0 && silentZeroTierHost is not null)
                 StepFail("Path to host", NetworkPath.ZeroTierUnreachable(silentZeroTierHost, zeroTierBlocker));
             if (chosen.Length == 0)
-                StepFail("Path to host", "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
+                StepFail("Path to host", VpsEdition.Enabled ? VpsUnreachable(tried) : "The host could not be reached on any of its addresses. " + string.Join(" | ", tried) +
                                          (mode == NetworkMode.ZeroTier
                                              ? " Check that the host is still hosting and that its Firewall step passed."
                                              : " Check that the host is still hosting and that its firewall and router steps passed."));
