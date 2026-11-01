@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="800" viewBox="0 0 1400 800" role="img" aria-labelledby="title desc">
+  <title id="title">Anti Revival</title>
+  <desc id="desc">A refined Anti Revival wordmark with a red chili pepper forming the T in Anti.</desc>
+  <defs>
+    <linearGradient id="silver" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff"/>
+      <stop offset="0.62" stop-color="#e9e9ed"/>
+      <stop offset="1" stop-color="#c8c9cf"/>
+    </linearGradient>
+    <linearGradient id="chili" x1="0.15" y1="0.05" x2="0.78" y2="0.95">
+      <stop offset="0" stop-color="#ff4b35"/>
+      <stop offset="0.34" stop-color="#ee1719"/>
+      <stop offset="0.74" stop-color="#c50016"/>
+      <stop offset="1" stop-color="#790912"/>
+    </linearGradient>
+    <linearGradient id="leaf" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#256336"/>
+      <stop offset="0.56" stop-color="#61a747"/>
+      <stop offset="1" stop-color="#a6d66b"/>
+    </linearGradient>
+    <filter id="softShadow" x="-25%" y="-25%" width="150%" height="160%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="blur"/>
+      <feOffset dy="4" result="offset"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.38"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="redGlow" x="-50%" y="-35%" width="200%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="7" result="blur"/>
+      <feColorMatrix in="blur" type="matrix" values="1 0 0 0 0.55  0 1 0 0 0  0 0 1 0 0  0 0 0 0.34 0" result="glow"/>
+      <feMerge><feMergeNode in="glow"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1400" height="800" fill="#050506"/>
+
+  <!-- The chili sits in the T position to complete the Anti wordmark. -->
+  <g fill="url(#silver)" filter="url(#softShadow)" font-family="Arial, Helvetica, sans-serif" font-weight="900">
+    <text x="387" y="460" font-size="250" letter-spacing="2">AN</text>
+    <text x="940" y="460" font-size="250">I</text>
+  </g>
+
+  <g transform="translate(857 335) rotate(16) scale(0.92)" filter="url(#redGlow)">
+    <path d="M 2 -102 C 31 -108 49 -85 47 -52 C 45 -13 24 34 8 78 C -1 101 -8 124 -23 144 C -40 127 -47 107 -53 83 C -67 43 -64 6 -51 -34 C -38 -71 -22 -96 2 -102 Z" fill="url(#chili)" stroke="#ff654c" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M -21 -84 C -38 -51 -48 -17 -49 18 C -50 51 -42 82 -31 105" fill="none" stroke="#ff9b79" stroke-width="6" stroke-linecap="round" opacity="0.72"/>
+    <path d="M 20 -83 C 32 -57 24 -23 11 12 C 2 38 -8 63 -17 87" fill="none" stroke="#8b0010" stroke-width="4" stroke-linecap="round" opacity="0.62"/>
+    <path d="M 1 -99 C -2 -118 10 -135 39 -145 C 28 -130 31 -113 22 -98 C 15 -102 8 -102 1 -99 Z" fill="url(#leaf)" stroke="#9bd56b" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M 10 -100 C 17 -118 27 -130 38 -140" fill="none" stroke="#c9eda0" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/>
+  </g>
+
+  <text x="700" y="620" text-anchor="middle" fill="url(#silver)" font-family="Arial, Helvetica, sans-serif" font-size="96" font-weight="800" letter-spacing="20">REVIVAL</text>
+  <g fill="#ef2429">
+    <path d="M 250 583 H 350 L 340 589 H 250 Z"/>
+    <path d="M 1150 583 H 1050 L 1060 589 H 1150 Z"/>
+  </g>
+  <circle cx="360" cy="586" r="3" fill="#ff5944"/>
+  <circle cx="1040" cy="586" r="3" fill="#ff5944"/>
+</svg>
+
+
+

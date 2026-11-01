@@ -1,0 +1,15 @@
+{
+  "version": "3.0.3",
+  "built": "2026-10-18T13:34:53.8463835+03:00",
+  "files": 2950,
+  "launcherSha256": "F6730604A038952848EA02F407BF335F3123290A67D9D6B083B3F7BBCFAC91DA",
+  "updaterSha256": "C35D458F859C64B30C97DC5297CDE095D2853C2B190080909512165A7C8A2C96",
+  "updaterChangedFiles": 2,
+  "updaterUpgrades": [
+    "3.0.2.96",
+    "3.0.2.97",
+    "3.0.2.98",
+    "3.0.2.99",
+    "3.0.3"
+  ]
+}

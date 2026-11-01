@@ -1,0 +1,274 @@
+[
+ {
+  "playerid": 234396,
+  "resourceId": 251892636,
+  "name": "Davids",
+  "first": "Edgar"
+ },
+ {
+  "playerid": 242019,
+  "resourceId": 251866836,
+  "name": "Totti",
+  "first": "Francesco"
+ },
+ {
+  "playerid": 224330,
+  "resourceId": 251882570,
+  "name": "Di Stéfano",
+  "first": "Alfredo"
+ },
+ {
+  "playerid": 189596,
+  "resourceId": 251847836,
+  "name": "Müller",
+  "first": "Gerd"
+ },
+ {
+  "playerid": 177644,
+  "resourceId": 251835884,
+  "name": "Casillas",
+  "first": "Iker"
+ },
+ {
+  "playerid": 244690,
+  "resourceId": 251902930,
+  "name": "Matthews",
+  "first": "Stanley"
+ },
+ {
+  "playerid": 231540,
+  "resourceId": 251889780,
+  "name": "Charlton",
+  "first": "Bobby"
+ },
+ {
+  "playerid": 217138,
+  "resourceId": 251875378,
+  "name": "Platini",
+  "first": "Michel"
+ },
+ {
+  "playerid": 193358,
+  "resourceId": 251851598,
+  "name": "Romário",
+  "first": "Romário"
+ },
+ {
+  "playerid": 233079,
+  "resourceId": 251891319,
+  "name": "Rivera",
+  "first": "Gianni"
+ },
+ {
+  "playerid": 215527,
+  "resourceId": 251873767,
+  "name": "Neeskens",
+  "first": "Johan"
+ },
+ {
+  "playerid": 219990,
+  "resourceId": 251878230,
+  "name": "Zoff",
+  "first": "Dino"
+ },
+ {
+  "playerid": 237629,
+  "resourceId": 251895869,
+  "name": "Maier",
+  "first": "Sepp"
+ },
+ {
+  "playerid": 218623,
+  "resourceId": 251876863,
+  "name": "Cafu",
+  "first": "Marcos"
+ },
+ {
+  "playerid": 251303,
+  "resourceId": 251909543,
+  "name": "Passarella",
+  "first": "Daniel"
+ },
+ {
+  "playerid": 204492,
+  "resourceId": 251862732,
+  "name": "Breitner",
+  "first": "Paul"
+ },
+ {
+  "playerid": 224584,
+  "resourceId": 251882824,
+  "name": "Jairzinho",
+  "first": "Jair"
+ },
+ {
+  "playerid": 177683,
+  "resourceId": 251835923,
+  "name": "Sammer",
+  "first": "Matthias"
+ },
+ {
+  "playerid": 189115,
+  "resourceId": 251847355,
+  "name": "Facchetti",
+  "first": "Giacinto"
+ },
+ {
+  "playerid": 181725,
+  "resourceId": 251839965,
+  "name": "Keegan",
+  "first": "Kevin",
+  "source": 244690
+ },
+ {
+  "playerid": 192641,
+  "resourceId": 251850881,
+  "name": "Vogts",
+  "first": "Berti"
+ },
+ {
+  "playerid": 167397,
+  "resourceId": 235048421,
+  "name": "Falcão",
+  "first": "Paulo Roberto"
+ },
+ {
+  "playerid": 190971,
+  "resourceId": 251849211,
+  "name": "Xabi Alonso",
+  "first": "Xabier"
+ },
+ {
+  "playerid": 210450,
+  "resourceId": 251868690,
+  "name": "Yaya Touré",
+  "first": "Yaya"
+ },
+ {
+  "playerid": 228093,
+  "resourceId": 251886333,
+  "name": "Thuram",
+  "first": "Lilian"
+ },
+ {
+  "playerid": 132740,
+  "resourceId": 251790980,
+  "name": "Hansen",
+  "first": "Alan"
+ },
+ {
+  "playerid": 241946,
+  "resourceId": 251900186,
+  "name": "Boniek",
+  "first": "Zbigniew"
+ },
+ {
+  "playerid": 170597,
+  "resourceId": 251828837,
+  "name": "Krol",
+  "first": "Ruud"
+ },
+ {
+  "playerid": 205966,
+  "resourceId": 251864206,
+  "name": "Souness",
+  "first": "Graeme"
+ },
+ {
+  "playerid": 234371,
+  "resourceId": 251892611,
+  "name": "Deschamps",
+  "first": "Didier"
+ },
+ {
+  "playerid": 241907,
+  "resourceId": 251900147,
+  "name": "Rossi",
+  "first": "Paolo"
+ },
+ {
+  "playerid": 229588,
+  "resourceId": 251887828,
+  "name": "Zamorano",
+  "first": "Iván"
+ },
+ {
+  "playerid": 175092,
+  "resourceId": 251833332,
+  "name": "Figueroa",
+  "first": "Elías",
+  "source": 251303
+ },
+ {
+  "playerid": 255534,
+  "resourceId": 251913774,
+  "name": "Khatib",
+  "first": "Mahmoud"
+ },
+ {
+  "playerid": 210259,
+  "resourceId": 251868499,
+  "name": "Hossam Hassan",
+  "first": "Hossam"
+ },
+ {
+  "playerid": 243572,
+  "resourceId": 251901812,
+  "name": "Villa",
+  "first": "David"
+ },
+ {
+  "playerid": 255111,
+  "resourceId": 251913351,
+  "name": "Márquez",
+  "first": "Rafael"
+ },
+ {
+  "playerid": 198299,
+  "resourceId": 251856539,
+  "name": "Campos",
+  "first": "Jorge"
+ },
+ {
+  "playerid": 241496,
+  "resourceId": 251899736,
+  "name": "Weah",
+  "first": "George"
+ },
+ {
+  "playerid": 222463,
+  "resourceId": 251880703,
+  "name": "Kahn",
+  "first": "Oliver"
+ },
+ {
+  "playerid": 239018,
+  "resourceId": 251897258,
+  "name": "Juninho",
+  "first": "Antônio Augusto"
+ },
+ {
+  "playerid": 199139,
+  "resourceId": 251857379,
+  "name": "Forlán",
+  "first": "Diego"
+ },
+ {
+  "playerid": 244261,
+  "resourceId": 251902501,
+  "name": "Madjer",
+  "first": "Rabah"
+ },
+ {
+  "playerid": 196072,
+  "resourceId": 251854312,
+  "name": "Milla",
+  "first": "Roger"
+ },
+ {
+  "playerid": 194020,
+  "resourceId": 251852260,
+  "name": "Abedi Pelé",
+  "first": "Abedi"
+ }
+]

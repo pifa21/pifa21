@@ -1,0 +1,55 @@
+# Anti Revival - Project Lime. Git holds source, rules, catalogues and deployment scripts only.
+
+# Programs and build output (rebuilt by the build scripts; launchers are GitHub release downloads)
+*.exe
+*.dll
+*.pdb
+*.pyd
+bin/
+obj/
+publish-anti-revival/
+node_modules/
+__pycache__/
+*.pyc
+/source/SEND TO PLAYERS/
+/AntiRevival-release-backups/
+/_build-tools/
+/source/python/
+/source/fifa21-online/postgres/
+
+# Keys, certificates and secrets: never in Git (servers generate their own; VPS secrets live in /etc/antirevival/*.env)
+*.pem
+*.key
+*.pfx
+*.p12
+*.env
+*modulus*.bin
+owner-admin-key*
+panel-admins.json
+vps-codes.txt
+
+# EA game assets and other copyrighted media (shipped only inside the launcher; see DEPLOY-VPS.md)
+*.dds
+*.big
+*.fifa
+/source/fifa21-online/runtime-source/ultimateteam21/assets.bin
+/source/fifa21-online/runtime-source/ultimateteam21/contentfifa/
+/source/fifa21-online/runtime-source/ultimateteam21/custom-playerheads/
+/source/fifa21-online/runtime-source/ultimateteam21/sbc-art/
+/source/fifa21-online/runtime-source/ultimateteam21/sqbt-art/
+/source/fifa20-online/runtime/mined/
+/tools/portrait-photos/
+/tools/Branding/*.png
+
+# Logs and local state
+*.log
+*.log.*
+*.sqlite3*
+logs/
+/source/fifa21-server-src/tools/custom-cards/review*.png
+/source/fifa21-server-src/tools/custom-cards/tile-heads/
+/source/fifa21-server-src/tools/custom-cards/designs/cards/
+review*.png
+
+# A junction to source/fifa21-online/runtime-source/ultimateteam21 (create it after a clone: mklink /J)
+/source/fifa21-server-src/ultimateteam/runtime-source/ultimateteam21

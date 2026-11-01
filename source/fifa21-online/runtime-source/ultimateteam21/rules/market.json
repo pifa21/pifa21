@@ -1,0 +1,139 @@
+{
+  "_comment": "The shared transfer market: listing price bounds, bid steps, AI seller listings and listing limits. Every player sees the same market.",
+  "maintenanceIntervalSeconds": 30,
+
+  "_priceBoundsComment": "A card's listing price range (PLAN 4.1). The maximum is the first band whose fromRating the card reaches, else defaultMaximum; special cards (rareflag above 1) have specialMinimum and a maximum of at least specialMaximumFloor, never above specialMaximumCap.",
+  "priceBounds": {
+    "minimum": 150,
+    "specialMinimum": 2500,
+    "maximumByRating": [
+      { "fromRating": 90, "maximum": 3000000 },
+      { "fromRating": 86, "maximum": 750000 },
+      { "fromRating": 82, "maximum": 75000 },
+      { "fromRating": 75, "maximum": 25000 }
+    ],
+    "defaultMaximum": 10000,
+    "specialMaximumFloor": 250000,
+    "specialMaximumCap": 2000000
+  },
+
+  "_sellerTaxComment": "The transfer tax (PLAN 4.1): the seller of a sale receives the price less sellerTaxPercent (the tax rounded up). The tax is deleted: the economy's main coin sink. AI sellers receive nothing.",
+  "sellerTaxPercent": 5,
+
+  "_bidIncrementsComment": "The smallest raise over the current bid: the step of the first band the bid is below, otherwise defaultBidIncrement.",
+  "bidIncrements": [
+    { "below": 1000, "step": 50 },
+    { "below": 10000, "step": 100 },
+    { "below": 50000, "step": 250 },
+    { "below": 100000, "step": 500 }
+  ],
+  "defaultBidIncrement": 1000,
+
+  "_fairValueComment": "An AI listing's reference price (PLAN 4.1; 75-80 raised to 1,100 on 2026-09-29 so the AI's lowest start, 0.72 x 0.9 x 1,100 = 713, stays above the 360/700 gold quick sell): byRating is a monotonic table for base cards, each value from its fromRating up to the next entry's (bands, the older formula, apply only when byRating is empty). Specials multiply by specialMultiplier + min(rareflag, 100) / specialRareflagDivisor. A stable per-card jitter of jitterMinimum + (hash % jitterSteps) / 100 is applied, then the price is clamped to the card's bounds.",
+  "fairValue": {
+    "byRating": [
+      { "fromRating": 0, "value": 150 },
+      { "fromRating": 75, "value": 1100 },
+      { "fromRating": 81, "value": 1300 },
+      { "fromRating": 82, "value": 2200 },
+      { "fromRating": 83, "value": 3500 },
+      { "fromRating": 84, "value": 6500 },
+      { "fromRating": 85, "value": 11000 },
+      { "fromRating": 86, "value": 18000 },
+      { "fromRating": 87, "value": 28000 },
+      { "fromRating": 88, "value": 42000 },
+      { "fromRating": 89, "value": 65000 },
+      { "fromRating": 90, "value": 100000 },
+      { "fromRating": 91, "value": 150000 },
+      { "fromRating": 92, "value": 220000 },
+      { "fromRating": 93, "value": 320000 }
+    ],
+    "specialMultiplier": 1.35,
+    "specialRareflagDivisor": 180,
+    "jitterMinimum": 0.90,
+    "jitterSteps": 21
+  },
+
+  "_aiListingsComment": "The AI Market Maker is disabled by default (target 0). When explicitly enabled, the maintenance job keeps up to target active AI listings (ULTIMATETEAM21_MARKET_TARGET overrides it), adding at most maxPerTopUp per pass. Start and Buy Now prices are drawn around the fair value: most from startingBidFactor and buyNowFactor, and each of priceOutliers by its share (defaults of 2026-10-29: about 1 in 20 a bargain with Buy Now under the value, about 1 in 12 overpriced, up to 2.5 times it). No price goes below the card's price bounds, whose minimum sits above its quick sell value. Each listing's length is drawn from durations by weight (owner, 2026-10-29: FUT's 1 hour to 3 days; half of new listings last 3 hours or less, and of the listings live at once about 1 in 5 ends within 3 hours and about 1 in 5 has more than a day left). A finished AI listing that nobody bid on or watches is deleted purgeAfterSeconds after it ended, at most purgePerPass a pass. Which cards it lists (owner, revised D2 and D7, 2026-10-28): every tradeable card of the rareflags named (base cards and the competition base cards 47/48/52/53), at any rating, and any other special card once its promo has first gone live (its earliest enabled event, or an Icon tier's earliest rotation; the default Icon tier always), staying after the promo ends; never a grant-only, Pro, custom or reward-only card, and never a promo card before its promo has been live. listingWeights sets how often a card is listed against the others (silver from 65, gold from 75): more for the cards players search for most, and some for every card (defaults of 2026-10-29). A promo card's price follows promoPricing.",
+  "aiListings": {
+    "target": 0,
+    "maxTarget": 200000,
+    "maxPerTopUp": 350,
+    "startingBidFactor": { "minimum": 0.72, "maximum": 0.90 },
+    "buyNowFactor": { "minimum": 1.05, "maximum": 1.35 },
+    "priceOutliers": [
+      { "name": "bargain", "share": 0.05, "startingBidFactor": { "minimum": 0.55, "maximum": 0.75 }, "buyNowFactor": { "minimum": 0.80, "maximum": 0.95 } },
+      { "name": "overpriced", "share": 0.08, "startingBidFactor": { "minimum": 0.95, "maximum": 1.25 }, "buyNowFactor": { "minimum": 1.60, "maximum": 2.50 } }
+    ],
+    "durations": [
+      { "seconds": 3600, "weight": 30 },
+      { "seconds": 10800, "weight": 20 },
+      { "seconds": 21600, "weight": 15 },
+      { "seconds": 43200, "weight": 15 },
+      { "seconds": 86400, "weight": 15 },
+      { "seconds": 259200, "weight": 5 }
+    ],
+    "purgeAfterSeconds": 3600,
+    "purgePerPass": 2000,
+    "sellerNamePrefix": "FUTUser",
+    "sellerNumber": { "minimum": 1000, "maximum": 9999 },
+    "previewItemIdBase": 800000000,
+    "previewItemIdSpan": 99999999,
+    "rareflags": [0, 1, 47, 48, 52, 53],
+    "listingWeights": { "bronze": 1, "silver": 1, "gold": 2, "goldRare": 3, "special": 2 }
+  },
+
+  "_promoPricingComment": "A promo card's value on the market (owner, 2026-10-28): its settled value (fairValue) times a launch premium counted from the day its promo first went live, not across its window, so it keeps falling after the promo ends. The premium halves every halfLifeDays: price = settled + (launch - settled) * 2^(-days / halfLifeDays), with launch = launchMultiple times settled. A kind may hold its launch price for holdDays first (Icons: early supply was low, so the price held about seven weeks, counted from the tier's rotation). The first kind a promo matches sets its multiple, by exact code, code prefix or Icon tier; any other promo takes launchMultiple. Read from the owner's FIFA 21 charts (todo.md): a standard promo about 4x, a top-end promo higher, an Icon about 4x after its hold, TOTW low. The multiples are defaults of 2026-10-29, not owner decisions; the 25-day half-life is the owner's (faster than the charts' 38-45). The AI seller's prices, the AI bidders' ceilings and the AI buyers' value all use it.",
+  "promoPricing": {
+    "halfLifeDays": 25,
+    "launchMultiple": 4,
+    "kinds": [
+      { "name": "totw", "codePrefixes": ["totw_"], "launchMultiple": 1.5, "holdDays": 0 },
+      { "name": "topEnd", "codes": ["team_of_the_year", "toty_12th_man", "ultimate_tots"], "launchMultiple": 8, "holdDays": 0 },
+      { "name": "icon", "iconTiers": true, "launchMultiple": 4, "holdDays": 49 }
+    ]
+  },
+
+  "_aiBiddersComment": "AI bidders (2026-10-29): rival bids on AI listings near their end, so an auction can turn into a bid war. Only AI listings draw them, so no coins are created: an AI bid holds no coins, a player who outbids it pays only their own bid, and an AI that outbids a player refunds that player's bid as any outbid does (the player sees FIFA's outbid state). share of AI listings draw AI bidders at all (0 switches them off); whether a listing does, and the most its bidders will pay (ceilingFactor times the card's fair value, always below its Buy Now), are fixed per listing. In a listing's last windowSeconds, each maintenance pass places the next bid step with a chance rising from 0 to peakChance at the end, times rivalChance when an AI bidder already leads. An AI bid leaves at least listings.bidExtensionSeconds plus one maintenanceIntervalSeconds on the clock, so the next pass and players can both answer it before the listing ends. At most maxBidsPerPass bids a pass. These values are defaults chosen when building it, not owner decisions.",
+  "aiBidders": {
+    "share": 0.35,
+    "windowSeconds": 600,
+    "peakChance": 0.5,
+    "rivalChance": 0.4,
+    "ceilingFactor": { "minimum": 0.85, "maximum": 1.1 },
+    "maxBidsPerPass": 400
+  },
+
+  "_aiBuyersComment": "AI buyers (2026-10-29), off by default: they buy players' listings at Buy Now when it is priced near the card's value, so a player can sell without another player online. They are the one part of the market that creates coins: the seller receives the price less the tax (sellerTaxPercent), paid by no club. dailyCoinCap bounds the coins they pay out a UTC day across the server (0 switches them off) and clubDailyCoinCap what one club receives from them a day. They buy only a listing that has been up minListedSeconds, whose Buy Now is at most maxPriceFactor times the card's fair value: one at or below fullChanceFactor sells with a chance of buyChancePerHour each hour, falling to none at maxPriceFactor. A player's bid on it is refunded. At most maxBuysPerPass a maintenance pass. The values are defaults chosen when building it, not owner decisions; dailyCoinCap stays 0 until the owner sets it.",
+  "aiBuyers": {
+    "dailyCoinCap": 0,
+    "clubDailyCoinCap": 100000,
+    "maxPriceFactor": 1.0,
+    "fullChanceFactor": 0.85,
+    "buyChancePerHour": 0.6,
+    "minListedSeconds": 180,
+    "maxBuysPerPass": 100
+  },
+
+  "_listingsComment": "Player listing durations are clamped to these bounds; searches and watchlists page with these defaults and limits. A search counts its matches only up to searchTotalLimit (or one past the page it returns), so a search over the whole market stays cheap. durations are FUT's listing durations (1, 3, 6 and 12 hours, 1 and 3 days): Re-list All gives a listing from before migration 057, which stored no duration, the longest that fits its times. bidExtensionSeconds: a bid with less time left than this puts the clock back to it, like retail FUT.",
+  "listings": {
+    "defaultDurationSeconds": 3600,
+    "minimumDurationSeconds": 60,
+    "maximumDurationSeconds": 259200,
+    "durations": [3600, 10800, 21600, 43200, 86400, 259200],
+    "maxAuctionsAllowed": 100,
+    "bidExtensionSeconds": 30,
+    "sellerEstablishedDaysBefore": 30,
+    "sellerPublicIdBase": 100000,
+    "sellerPublicIdSpan": 899999999,
+    "defaultSellerName": "Anti Revival Player",
+    "maxSellerNameLength": 64,
+    "searchPageSize": 16,
+    "maxSearchPageSize": 50,
+    "searchTotalLimit": 1000,
+    "slowSearchMilliseconds": 100,
+    "activeCountCacheMilliseconds": 5000,
+    "watchlistPageSize": 50,
+    "maxWatchlistPageSize": 100
+  }
+}

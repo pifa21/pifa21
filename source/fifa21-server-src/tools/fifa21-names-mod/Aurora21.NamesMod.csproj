@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Owner, 2026-10-29: FIFA 21 prints a card's name only from its own player database (fifa_ng_db), so the Custom Icons
+       and design cards built on stand-in roster players need those players renamed there. Same FMT recipe as
+       Project-21-V2 tools/fifa21-leaderboard-ui (legacy asset edit with FifaLibrary, .fbmod, compiled ModData). -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType><AssemblyName>Aurora21-NamesMod</AssemblyName><TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><InvariantGlobalization>false</InvariantGlobalization>
+    <FmtRoot Condition="'$(FmtRoot)' == ''">D:\Tools\FrostbiteModdingTool</FmtRoot>
+    <FmtOutput>$(FmtRoot)\FrostbiteModdingUI\bin\Debug\net7.0-windows</FmtOutput>
+    <OutputPath>$(FmtOutput)</OutputPath><AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(FmtRoot)\Libraries\FrostySdk\FrostySdk.csproj" />
+    <ProjectReference Include="$(FmtRoot)\Libraries\FifaLibrary\FifaLibrary.csproj" />
+  </ItemGroup>
+</Project>

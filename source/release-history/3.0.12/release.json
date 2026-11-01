@@ -1,0 +1,22 @@
+{
+  "version": "3.0.12",
+  "built": "2026-10-20T00:55:34.0278533+03:00",
+  "files": 2970,
+  "launcherSha256": "C2982B4FCF639EB17FB0BFAE7D9EC8A4E6CB6915FCBD4CF6E4D5957B398C4E51",
+  "updaterSha256": "94D2696F6E895AD84F180979DD6A22DA231F46B1B4B0C5CBA9D8A4A0E089921A",
+  "updaterChangedFiles": 44,
+  "updaterUpgrades": [
+    "3.0.0",
+    "3.0.1",
+    "3.0.2",
+    "3.0.3",
+    "3.0.4",
+    "3.0.5",
+    "3.0.6",
+    "3.0.7",
+    "3.0.8",
+    "3.0.9",
+    "3.0.10",
+    "3.0.11"
+  ]
+}
