@@ -219,7 +219,7 @@ class Kit:
         """The base player's attributes moved to the rating (as add_card.py does); outfield GK attributes 10."""
         import add_card
         p = self.players[str(rid)]
-        attrs = add_card.moved(p["attributes"], int(rating) - p["rating"], keeper)
+        attrs = add_card.moved(add_card.own_attributes(p, keeper), int(rating) - p["rating"], keeper)
         if not keeper:
             for n in ("gkDiving", "gkHandling", "gkKicking", "gkReflexes", "gkPositioning"):
                 if not attrs.get(n):

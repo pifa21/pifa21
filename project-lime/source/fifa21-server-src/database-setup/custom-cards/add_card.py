@@ -46,6 +46,36 @@ def moved(attributes, step, keeper):
     return {k: (max(1, min(99, v + step)) if v > 0 and (k in GK) == keeper else v) for k, v in attributes.items()}
 
 
+def own_attributes(base, keeper):
+    """The base player's attributes. About 2,000 players.json players have none (all 0, only their six face ratings):
+    each attribute then takes the face rating of its group, so FIFA's formulas give back his own face ratings."""
+    attributes = dict(base["attributes"])
+    if any(v > 0 for k, v in attributes.items() if (k in GK) == keeper):
+        return attributes
+    names = {k.lower(): k for k in attributes}
+    rules = load(DATA / "rules" / "cards.json")
+    formulas = rules["faceAttributeWeights"]["goalkeeper" if keeper else "outfield"]
+    # The formulas first, then each outfield group's other attributes (e.g. reactions: in dribbling, weight 0).
+    groups = list(formulas) + ([] if keeper else rules["outfieldAttributeGroups"])
+    for rating, formula in zip((base.get("face") or []) * 2, groups):
+        for name in formula:
+            if name in names and not attributes[names[name]]:
+                attributes[names[name]] = max(1, min(99, int(rating)))
+    if keeper:   # a goalkeeper's outfield skills (not in his face formulas): his lowest face rating
+        low = max(1, min(int(r) for r in base["face"]))
+        attributes = {k: (v or (low if k not in GK else v)) for k, v in attributes.items()}
+    return attributes
+
+
+def check_complete(attributes, face, keeper, rules):
+    """The server sends a card's own stats to FIFA only when every in-game attribute is 1-99 and gives back its face
+    (Cards.Metadata / FaceMatches); otherwise the card tests fail after minutes of building. Checked here at once."""
+    lower = {k.lower(): v for k, v in attributes.items()}
+    missing = [n for n in rules["inGameAttributeOrder"] if not 1 <= lower.get(n, 0) <= 99]
+    if missing:
+        raise SystemExit(f"These attributes are missing or not 1-99: {', '.join(missing)}.")
+
+
 def sql_text(value):
     return value.replace("'", "''")
 
@@ -171,13 +201,13 @@ def main():
     label = args.label or f"{args.rating} {name} AR {DESIGNS.get(args.design, f'Design {args.design}')}"
     keeper = (args.position or base["preferredPosition"]) == "GK"
     step = args.rating - base["rating"]
-    attributes = moved(base["attributes"], step, keeper)
+    attributes = moved(own_attributes(base, keeper), step, keeper)
     if args.attributes:
         edited = json.loads(args.attributes.read_text(encoding="utf-8"))
         unknown = set(edited) - set(attributes) - {"gkDiving", "gkHandling", "gkKicking", "gkReflexes", "gkPositioning", "gkSpeed"}
         if unknown or any(not isinstance(v, int) or not 0 <= v <= 99 for v in edited.values()):
             raise SystemExit(f"--attributes must hold whole numbers 0-99 for known attributes (unknown: {sorted(unknown)}).")
-        attributes.update(edited)
+        attributes.update({k: v for k, v in edited.items() if v > 0})   # 0 = unknown: keep the filled-in value
     # Every in-game attribute must be the card's own for FIFA to use them (Cards.Metadata): an outfield player's missing
     # goalkeeping ones are 10, as on EA's own outfield cards (gkSpeed 0).
     if not keeper:
@@ -187,9 +217,11 @@ def main():
         attributes.setdefault("gkSpeed", 0)
     # The six face ratings come from the attributes by FIFA's own formulas (rules faceAttributeWeights), so the server
     # sends the card's own attributes to FIFA (Cards.FaceMatches); moving the face separately breaks when attributes cap at 99.
-    weights = load(DATA / "rules" / "cards.json")["faceAttributeWeights"]["goalkeeper" if keeper else "outfield"]
+    rules = load(DATA / "rules" / "cards.json")
+    weights = rules["faceAttributeWeights"]["goalkeeper" if keeper else "outfield"]
     lower = {k.lower(): v for k, v in attributes.items()}
     face = [int(sum(lower.get(name, 0) * weight for name, weight in formula.items()) + 0.5) for formula in weights]
+    check_complete(attributes, face, keeper, rules)
     team, league = args.team or base["teamid"], args.league or base["leagueId"]
     position = args.position or base["preferredPosition"]
 
