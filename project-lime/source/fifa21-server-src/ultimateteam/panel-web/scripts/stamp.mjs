@@ -13,8 +13,8 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 // The upstream layout (ultimateteam/server/src) or the Anti Revival copy, whose solution sits beside ultimateteam (src).
 const stampFile = existsSync(fileURLToPath(new URL('../../server/src', import.meta.url)))
-  ? fileURLToPath(new URL('../../server/src/Aurora21.UltimateTeam.Server/Resources/panel/build-stamp.txt', import.meta.url))
-  : fileURLToPath(new URL('../../../src/Aurora21.UltimateTeam.Server/Resources/panel/build-stamp.txt', import.meta.url));
+  ? fileURLToPath(new URL('../../server/src/AntiRevival21.UltimateTeam.Server/Resources/panel/build-stamp.txt', import.meta.url))
+  : fileURLToPath(new URL('../../../src/AntiRevival21.UltimateTeam.Server/Resources/panel/build-stamp.txt', import.meta.url));
 const FILES = ['index.html', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts'];
 const FOLDERS = ['src', 'public', 'scripts'];
 const isTest = (name) => /\.test\.tsx?$/.test(name);

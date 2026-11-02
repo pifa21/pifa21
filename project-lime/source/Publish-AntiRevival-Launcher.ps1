@@ -39,7 +39,7 @@ $backup = $null
 $parsedVersion = $null
 if (-not [Version]::TryParse($Version, [ref]$parsedVersion) -or $parsedVersion.Build -lt 0) { throw "Version must look like 3.0.1: $Version" }
 $Version = $parsedVersion.ToString()
-foreach ($required in @('fifa20-online\anti_revival_fifa20.py','fifa20-online\localfut20\server.py','fifa20-online\runtime-source\online_bridge.py','fifa21-online\Aurora21-UltimateTeam-Server.exe','fifa21-online\runtime-source\ultimateteam21\players.json')) {
+foreach ($required in @('fifa20-online\anti_revival_fifa20.py','fifa20-online\localfut20\server.py','fifa20-online\runtime-source\online_bridge.py','fifa21-online\AntiRevival21-UltimateTeam-Server.exe','fifa21-online\runtime-source\ultimateteam21\players.json')) {
     if (-not (Test-Path -LiteralPath (Join-Path $projectRoot $required) -PathType Leaf)) { throw "Required FIFA 20 Online file is missing: $required" }
 }
 
@@ -63,7 +63,7 @@ try {
     $files = [System.Collections.Generic.List[IO.FileInfo]]::new()
     # Online-only launcher. Each game ships its original Online Client files unchanged (FIFA 20: the V61.8
     # runtime-source trust patch, focus/CardsDLL guards, CA moduli and its spring18 listener certificate;
-    # FIFA 21: the v6 Aurora21 server, which carries trust-patch, and Aurora21-LocalAuthBridge.exe).
+    # FIFA 21: the v6 Aurora21 server, which carries trust-patch, and AntiRevival21-LocalAuthBridge.exe).
     # Nothing else that holds key material is packaged; the hosts' own CAs and bridge keys are created on each host.
     $originalClientFiles = @(
         'fifa20-online\runtime-source\PATCH_RUNNING_FIFA20_TRUST.py',
@@ -75,7 +75,7 @@ try {
         'fifa20-online\runtime-source\local-gos2015-modulus.bin',
         'fifa20-online\runtime-source\certs\spring18-cert.pem',
         'fifa20-online\runtime-source\certs\spring18-key.pem',
-        'fifa21-online\Aurora21-LocalAuthBridge.exe',
+        'fifa21-online\AntiRevival21-LocalAuthBridge.exe',
         'fifa21-online\trust\gos2015-original-modulus.bin'
     )
     foreach ($required in $originalClientFiles) {

@@ -70,8 +70,8 @@ owner key) also work against the VPS once the Azure ports are open.
 | Restore | `sudo systemctl stop ar21-server ar20-server` then `sudo -u postgres pg_restore --clean -d ar21 /var/backups/antirevival/ar21-<stamp>.dump` (and `antirevival20`), then start them |
 | Health | the server logs print `READY` and, every minute, `METRICS online_users=… active_games=…` (FIFA 20) |
 
-**Update the FIFA 21 server:** build `dotnet publish src/Aurora21.UltimateTeam.Server -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -o out` in `source\fifa21-server-src`, copy `out/Aurora21-UltimateTeam-Server` to the VPS, back up, then
-`sudo install -m 755 Aurora21-UltimateTeam-Server /opt/antirevival/fifa21/bin/ && sudo systemctl restart ar21-server`
+**Update the FIFA 21 server:** build `dotnet publish src/AntiRevival21.UltimateTeam.Server -c Release -r linux-x64 --self-contained -p:PublishSingleFile=true -o out` in `source\fifa21-server-src`, copy `out/AntiRevival21-UltimateTeam-Server` to the VPS, back up, then
+`sudo install -m 755 AntiRevival21-UltimateTeam-Server /opt/antirevival/fifa21/bin/ && sudo systemctl restart ar21-server`
 (database migrations run by themselves at start). **Update FIFA 20:** copy the changed `fifa20-online` files to
 `/opt/antirevival/fifa20/fifa20-online/` and `sudo systemctl restart ar20-server`. Never update while players are in matches.
 
@@ -105,3 +105,20 @@ echo '{"version":"4.0.3","download":"http://20.217.82.57/launcher/Anti-Revival-L
 Tests: `dotnet test` in `source\launcher-tests`; `python -m unittest discover -s fifa20-tests` in `source`;
 FIFA 21 server: `dotnet test tests/Aurora21.UltimateTeam.Tests` in `source\fifa21-server-src`
 (`ULTIMATETEAM_POSTGRES_ROOT` = `source\fifa21-online\postgres`).
+
+## 5. Adding cards (owner)
+
+**Card Maker:** run `tools\Owner Tools\Card Maker\Card Maker.cmd`. Choose the player's PNG, a design (Anti Revival
+Red / Green / Teal or an EA design; searchable), type the player's name (it is checked against the game's players; close
+names are suggested), pick the player, the rating and the club, then **Add, test and deploy**. It runs
+`database-setup/custom-cards/add_card.py` (the card, its portrait framed like every custom card, a migration), builds the
+server and runs the card tests (undoing everything if they fail), deploys with `deploy/deploy_fifa21.py` (backup, upload,
+restart, then checks the card is in the catalogue and its portrait is served) and commits locally (push when you want).
+FIFA asks the server for portraits, so players need no launcher update; restart FIFA 21 to see a new card.
+
+**By hand:** `py -3.14 source/fifa21-server-src/database-setup/custom-cards/add_card.py --base <player id> --design 100
+--rating 93 --image player.png`, then `py -3.14 deploy/deploy_fifa21.py --heads p<card id> --card <card id>`.
+
+**Portraits:** every custom portrait is framed like FUT Birthday Reus (pifa21's Błaszczykowski fix): face 58 px wide, top
+at y 17.5, centre x 139.5, EA's bottom and corner fades (`tools/promo-portrait/reframe_heads.py`). The
+`custom-playerheads` folder is not in Git (player photos); `deploy_fifa21.py --heads all` uploads it.

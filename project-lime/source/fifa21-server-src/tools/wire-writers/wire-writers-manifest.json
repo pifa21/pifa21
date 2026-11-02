@@ -1,9 +1,9 @@
 {
   "formatVersion": 1,
   "generator": "tools/wire-writers/generate.mjs",
-  "sourceDirectory": "src/Aurora21.UltimateTeam.Core/Resources/Templates",
+  "sourceDirectory": "src/AntiRevival21.UltimateTeam.Core/Resources/Templates",
   "output": {
-    "path": "src/Aurora21.UltimateTeam.Core/Helpers/Json/WireWriters.g.cs",
+    "path": "src/AntiRevival21.UltimateTeam.Core/Helpers/Json/WireWriters.g.cs",
     "sha256": "db989367b7f5fa43debdada1fa9519e04bfef5b0b22b4669da0d011d9bd5960b",
     "bytes": 301812
   },

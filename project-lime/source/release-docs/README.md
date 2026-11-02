@@ -27,6 +27,7 @@ the Windows approval, turn the VPN off while you play.
 
 ## New versions
 
-When a new version is out, the launcher tells you when it opens (and in Settings → Check for updates). Press
-**Download**, run the new **Anti Revival Launcher.exe** and delete the old one. Your clubs are on the server, so nothing
-is lost.
+The launcher updates itself: when a new version is out, it downloads it at start ("Updating Anti Revival…"), checks it
+and restarts. Nothing to download by hand. If it cannot (no internet, or the launcher sits in a folder Windows does not
+let it change), it tells you; press **Download** and run the file once: it replaces your launcher and removes itself.
+Your clubs are on the server, so nothing is lost.

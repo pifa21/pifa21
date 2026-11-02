@@ -1,4 +1,4 @@
-"""AntiRevival20-Server.exe: the FIFA 20 server as one program, like FIFA 21's Aurora21-UltimateTeam-Server.exe.
+"""AntiRevival20-Server.exe: the FIFA 20 server as one program, like FIFA 21's AntiRevival21-UltimateTeam-Server.exe.
 
 PyInstaller packs the whole fifa20-online tree (server, data tables, client scripts) inside the program; this entry runs
 anti_revival_fifa20.py from that copy with the same commands and arguments the launcher always used (host-prepare,

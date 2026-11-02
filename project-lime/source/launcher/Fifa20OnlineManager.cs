@@ -155,7 +155,7 @@ internal sealed class Fifa20OnlineManager : IDisposable
     private string HostPidPath => Path.Combine(HostHome, "host.pid.json");
     private string PythonPath => Path.Combine(runtimeRoot, "python", "python.exe");
     private string ToolPath => Path.Combine(runtimeRoot, "fifa20-online", "anti_revival_fifa20.py");
-    /// <summary>The FIFA 20 server as one program (3.0.20, like FIFA 21's Aurora21-UltimateTeam-Server.exe).</summary>
+    /// <summary>The FIFA 20 server as one program (3.0.20, like FIFA 21's AntiRevival21-UltimateTeam-Server.exe).</summary>
     private string ServerProgramPath => Path.Combine(runtimeRoot, "fifa20-online", "AntiRevival20-Server.exe");
 
     public HostState HostState { get; private set; } = HostState.Stopped;

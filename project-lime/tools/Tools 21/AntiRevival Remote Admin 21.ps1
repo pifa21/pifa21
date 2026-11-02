@@ -11,16 +11,16 @@ if (-not (Test-Path -LiteralPath $key)) { Write-Host "The owner key is missing: 
 # otherwise the launcher's current runtime.
 $components = Join-Path $env:LOCALAPPDATA 'AntiRevival\LocalFUT\components'
 $server = $null
-$bundled = Join-Path $PSScriptRoot 'Aurora21-UltimateTeam-Server.exe'
+$bundled = Join-Path $PSScriptRoot 'AntiRevival21-UltimateTeam-Server.exe'
 if (Test-Path -LiteralPath $bundled) { $server = $bundled }
 if (-not $server) { try {
     $active = (Get-Content -LiteralPath (Join-Path $components 'active.json') -Raw | ConvertFrom-Json).directory
-    $candidate = Join-Path $components "$active\fifa21-online\Aurora21-UltimateTeam-Server.exe"
+    $candidate = Join-Path $components "$active\fifa21-online\AntiRevival21-UltimateTeam-Server.exe"
     if ($active -and (Test-Path -LiteralPath $candidate)) { $server = $candidate }
 } catch { } }
 if (-not $server) {
     $server = Get-ChildItem -LiteralPath $components -Directory -ErrorAction SilentlyContinue |
-        ForEach-Object { Join-Path $_.FullName 'fifa21-online\Aurora21-UltimateTeam-Server.exe' } |
+        ForEach-Object { Join-Path $_.FullName 'fifa21-online\AntiRevival21-UltimateTeam-Server.exe' } |
         Where-Object { Test-Path -LiteralPath $_ } | Sort-Object { (Get-Item -LiteralPath $_).LastWriteTime } | Select-Object -Last 1
 }
 if (-not $server) { Write-Host 'No Anti Revival runtime found. Open the Anti Revival Launcher once, then try again.' -ForegroundColor Red; Read-Host 'Press Enter to close'; exit 2 }

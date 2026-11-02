@@ -18,7 +18,7 @@ Confirm the basic development environment from the repository root:
 ```powershell
 $ErrorActionPreference = 'Stop'
 dotnet --version
-Test-Path .\ultimateteam\server\Aurora21.UltimateTeam.sln
+Test-Path .\ultimateteam\server\AntiRevival21.UltimateTeam.sln
 Test-Path .\ultimateteam\postgres\win-x64\bin\postgres.exe
 Test-Path .\ultimateteam\postgres\win-x64\bin\initdb.exe
 ```
@@ -31,7 +31,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 ```
 
 The build publishes the self-contained server as
-`ultimateteam\Aurora21-UltimateTeam-Server.exe`, builds the launcher and auth bridge,
+`ultimateteam\AntiRevival21-UltimateTeam-Server.exe`, builds the launcher and auth bridge,
 and installs the pinned PostgreSQL build. Close UltimateTeam processes before a full
 build. Do not use `-LauncherOnly` to validate server changes.
 
@@ -51,7 +51,7 @@ stored under `%LOCALAPPDATA%\FIFA21UltimateTeam`; neither belongs in the reposit
 For command-line help after building:
 
 ```powershell
-.\ultimateteam\Aurora21-UltimateTeam-Server.exe --help
+.\ultimateteam\AntiRevival21-UltimateTeam-Server.exe --help
 ```
 
 The executable provides `serve`, `redirector`, certificate/trust commands,
@@ -75,7 +75,7 @@ fresh-install path itself use an empty database (`CreateDatabase`).
 
 ```powershell
 Remove-Item Env:ULTIMATETEAM_POSTGRES_CONNECTION -ErrorAction SilentlyContinue
-dotnet test .\ultimateteam\server\Aurora21.UltimateTeam.sln `
+dotnet test .\ultimateteam\server\AntiRevival21.UltimateTeam.sln `
   -c Release `
   --artifacts-path .\outputs\verification\server-full-<fresh-name> `
   --logger 'trx;LogFileName=server-full.trx' `
@@ -108,7 +108,7 @@ powershell.exe -NoProfile -File .\ultimateteam\Build-FIFA21-Launcher.ps1
 if ($LASTEXITCODE -ne 0) { throw 'Publish failed' }
 
 Remove-Item Env:ULTIMATETEAM_POSTGRES_CONNECTION -ErrorAction SilentlyContinue
-$serverExe = (Resolve-Path .\ultimateteam\Aurora21-UltimateTeam-Server.exe).Path
+$serverExe = (Resolve-Path .\ultimateteam\AntiRevival21-UltimateTeam-Server.exe).Path
 node.exe .\ultimateteam\verify-startup-runtime.mjs --server $serverExe
 if ($LASTEXITCODE -ne 0) { throw 'Isolated startup verification failed' }
 ```
@@ -133,7 +133,7 @@ First verify the performance harness and its failure reporting:
 
 ```powershell
 Remove-Item Env:ULTIMATETEAM_POSTGRES_CONNECTION -ErrorAction SilentlyContinue
-dotnet test .\ultimateteam\server\Aurora21.UltimateTeam.sln `
+dotnet test .\ultimateteam\server\AntiRevival21.UltimateTeam.sln `
   -c Release `
   --filter 'FullyQualifiedName~PerformanceScenarioTests' `
   --artifacts-path .\outputs\verification\performance-tests-<fresh-name> `
@@ -144,7 +144,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Performance harness tests failed' }
 For a single serial diagnostic run:
 
 ```powershell
-dotnet run --project .\ultimateteam\server\tools\Aurora21.UltimateTeam.Performance\Aurora21.UltimateTeam.Performance.csproj `
+dotnet run --project .\ultimateteam\server\tools\AntiRevival21.UltimateTeam.Performance\AntiRevival21.UltimateTeam.Performance.csproj `
   --configuration Release -- `
   --seconds 0 --samples 50 --peers 100 --pool 250 --inventory 2000 `
   --timings true --waits true --functions true `
@@ -161,7 +161,7 @@ The capacity matrix is the canonical load sequence:
 
 ```powershell
 powershell.exe -NoProfile `
-  -File .\ultimateteam\server\tools\Aurora21.UltimateTeam.Performance\run-capacity-matrix.ps1 `
+  -File .\ultimateteam\server\tools\AntiRevival21.UltimateTeam.Performance\run-capacity-matrix.ps1 `
   -ReportRoot .\outputs\performance\capacity-<fresh-name> `
   -Revision '<commit>+worktree' `
   -Pool 250 `
@@ -210,7 +210,7 @@ The throwaway cluster otherwise runs with PostgreSQL's own defaults, not the loc
 a JSON fragment with a `database` section of `cluster_*` keys, where unset keys fall back to
 `config.example.json`. The report records the file as `clusterConfig` and the values the cluster
 actually runs with as `postgresSettings` (`--pool` still sets `max_connections` when it needs more).
-[`cluster-profiles/hosted-32gb.json`](tools/Aurora21.UltimateTeam.Performance/cluster-profiles/hosted-32gb.json)
+[`cluster-profiles/hosted-32gb.json`](tools/AntiRevival21.UltimateTeam.Performance/cluster-profiles/hosted-32gb.json)
 is a starting point for a 32 GB VPS, measured on 2026-09-25 against PostgreSQL defaults at 1,000 clubs (PostgreSQL CPU per request −2.9%, throughput +3.7%; see `issues.md` I-4), shared by the server and PostgreSQL:
 8 GB `shared_buffers` (about a quarter of memory), 20 GB `effective_cache_size`, 16 MB `work_mem`,
 4 GB `max_wal_size`, and 260 connections to match the benchmarks' 250-connection pool. Before
@@ -224,7 +224,7 @@ a small paced profile (100 clubs, 2,000 cards, 60 seconds by default):
 
 ```powershell
 powershell.exe -NoProfile `
-  -File .\ultimateteam\server\tools\Aurora21.UltimateTeam.Performance\run-screen.ps1 `
+  -File .\ultimateteam\server\tools\AntiRevival21.UltimateTeam.Performance\run-screen.ps1 `
   -ReportRoot .\outputs\performance\screen-<fresh-name> `
   -Revision '<commit>+worktree' `
   -CandidateArgs '--auto-prepare 100' `
@@ -249,7 +249,7 @@ To measure the player-search projection backfill and the extra insert, pile-move
 and delete cost at 1,000 clubs with 2,000 cards each:
 
 ```powershell
-dotnet run --project .\ultimateteam\server\tools\Aurora21.UltimateTeam.Performance\Aurora21.UltimateTeam.Performance.csproj `
+dotnet run --project .\ultimateteam\server\tools\AntiRevival21.UltimateTeam.Performance\AntiRevival21.UltimateTeam.Performance.csproj `
   --configuration Release -- `
   --projection-benchmark true --peers 1000 --inventory 2000 --samples 5 `
   --revision '<commit>+worktree' `

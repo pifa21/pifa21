@@ -7,8 +7,8 @@ import react from '@vitejs/plugin-react';
 
 // Generated frontend files only: downloaded card images live in the separate panel-assets folder.
 // The upstream layout (ultimateteam/server/src) or the Anti Revival copy, whose solution sits beside ultimateteam (src).
-const upstreamOut = fileURLToPath(new URL('../server/src/Aurora21.UltimateTeam.Server/Resources/panel', import.meta.url));
-const flattenedOut = fileURLToPath(new URL('../../src/Aurora21.UltimateTeam.Server/Resources/panel', import.meta.url));
+const upstreamOut = fileURLToPath(new URL('../server/src/AntiRevival21.UltimateTeam.Server/Resources/panel', import.meta.url));
+const flattenedOut = fileURLToPath(new URL('../../src/AntiRevival21.UltimateTeam.Server/Resources/panel', import.meta.url));
 const outDir = existsSync(fileURLToPath(new URL('../server/src', import.meta.url))) ? upstreamOut : flattenedOut;
 
 // Development only: a running local panel (loopback). Its access checks refuse a request whose Origin differs from

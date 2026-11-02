@@ -1,4 +1,4 @@
-# Builds fifa20-online\AntiRevival20-Server.exe: the FIFA 20 server as one program (FIFA 21: Aurora21-UltimateTeam-Server.exe).
+# Builds fifa20-online\AntiRevival20-Server.exe: the FIFA 20 server as one program (FIFA 21: AntiRevival21-UltimateTeam-Server.exe).
 # Needs the build environment ..\..\..\_build-tools\pyinstaller-venv (PyInstaller + the runtime's own third-party
 # packages: cryptography 46.0.7, pillow 12.3.0, cffi 2.1.1, pycparser 3.0). Run before Publish-AntiRevival-Launcher.ps1.
 param([string]$Output = (Join-Path $PSScriptRoot '..'))

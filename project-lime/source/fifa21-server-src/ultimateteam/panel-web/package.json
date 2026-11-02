@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "description": "Aurora 21 operator panel (React + TypeScript). Builds into server/src/Aurora21.UltimateTeam.Server/Resources/panel, served at /panel/.",
+  "description": "Aurora 21 operator panel (React + TypeScript). Builds into server/src/AntiRevival21.UltimateTeam.Server/Resources/panel, served at /panel/.",
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",

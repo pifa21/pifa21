@@ -306,9 +306,9 @@ fs.writeFileSync(OUTPUT_FILE, source, "utf8");
 const manifest = {
   formatVersion: 1,
   generator: "tools/wire-writers/generate.mjs",
-  sourceDirectory: "src/Aurora21.UltimateTeam.Core/Resources/Templates",
+  sourceDirectory: "src/AntiRevival21.UltimateTeam.Core/Resources/Templates",
   output: {
-    path: "src/Aurora21.UltimateTeam.Core/Helpers/Json/WireWriters.g.cs",
+    path: "src/AntiRevival21.UltimateTeam.Core/Helpers/Json/WireWriters.g.cs",
     sha256: sha256(Buffer.from(source, "utf8")),
     bytes: Buffer.byteLength(source, "utf8"),
   },

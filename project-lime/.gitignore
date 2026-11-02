@@ -53,3 +53,4 @@ review*.png
 
 # A junction to source/fifa21-online/runtime-source/ultimateteam21 (create it after a clone: mklink /J)
 /source/fifa21-server-src/ultimateteam/runtime-source/ultimateteam21
+/source/fifa21-server-src/outputs/

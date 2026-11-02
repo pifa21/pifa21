@@ -62,13 +62,13 @@ local = Path(os.environ["LOCALAPPDATA"]) / "AntiRevival"
 active = json.loads((local / "LocalFUT" / "components" / "active.json").read_text(encoding="utf-8"))
 runtime = local / "LocalFUT" / "components" / active["directory"]
 host = Path(os.environ.get("AR21_HOST_HOME") or local / "FIFA21Online" / "host")
-server = runtime / "fifa21-online" / "Aurora21-UltimateTeam-Server.exe"
+server = runtime / "fifa21-online" / "AntiRevival21-UltimateTeam-Server.exe"
 sys.path.insert(0, str(runtime / "fifa20-online"))
 from antirevival20.data import pg  # noqa: E402
 
 check = "--check" in sys.argv
-running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Aurora21-UltimateTeam-Server.exe"], capture_output=True, text=True).stdout
-if "Aurora21-UltimateTeam-Server.exe" in running:
+running = subprocess.run(["tasklist", "/FI", "IMAGENAME eq AntiRevival21-UltimateTeam-Server.exe"], capture_output=True, text=True).stdout
+if "AntiRevival21-UltimateTeam-Server.exe" in running:
     sys.exit("The FIFA 21 host is running. Close the Anti Revival Launcher (Stop & Restore) and run this again.")
 env = dict(os.environ, ULTIMATETEAM_RUNTIME_ROOT=str(host / "runtime"), ULTIMATETEAM21_USER_CONFIG_ROOT=str(host / "config"),
            ULTIMATETEAM_POSTGRES_ROOT=str(runtime / "fifa21-online" / "postgres"))

@@ -1,4 +1,4 @@
-"""AntiRevival 20 Server (FIFA 20), laid out like FIFA 21's Aurora21-UltimateTeam-Server:
+"""AntiRevival 20 Server (FIFA 20), laid out like FIFA 21's AntiRevival21-UltimateTeam-Server:
 
     python -m antirevival20 serve     --home <host home>     host services (Blaze, FUT, bridge, relay, Admin Panel)
     python -m antirevival20 admin     --home <host home>     the Admin Panel alone

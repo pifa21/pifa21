@@ -44,7 +44,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     ];
 
     public const string GameLaunchBlocker =
-        "FIFA 21 only connects to the community server after Aurora21-LocalAuthBridge writes a build-specific trust and " +
+        "FIFA 21 only connects to the community server after AntiRevival21-LocalAuthBridge writes a build-specific trust and " +
         "auth patch into the running FIFA21.exe (the same mechanism FIFA 21 Local already uses on this PC). Extending that " +
         "patch to online play is a game-protection bypass, so Anti Revival does not do it. Hosting, the Guest connection and " +
         "the club session work and are verified here, but FIFA 21 itself cannot join them without an authorized, " +
@@ -83,7 +83,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     private string HostHome => Path.Combine(DataRoot, "host");
     private string SettingsPath => Path.Combine(DataRoot, "settings.json");
     // The single-file server published from fifa21-server-src (3.0.48: the stale multi-file server-runtime copy of 3.0.43 is gone).
-    private string ServerExe => Path.Combine(runtimeRoot, "fifa21-online", "Aurora21-UltimateTeam-Server.exe");
+    private string ServerExe => Path.Combine(runtimeRoot, "fifa21-online", "AntiRevival21-UltimateTeam-Server.exe");
     private string HostPidPath => Path.Combine(HostHome, "host.pid.json");
 
     public HostState HostState { get; private set; } = HostState.Stopped;
@@ -390,7 +390,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                 try
                 {
                     using Process orphan = Process.GetProcessById(id);
-                    if (orphan.ProcessName.Equals("Aurora21-UltimateTeam-Server", StringComparison.OrdinalIgnoreCase))
+                    if (orphan.ProcessName.Equals("AntiRevival21-UltimateTeam-Server", StringComparison.OrdinalIgnoreCase))
                     {
                         orphan.Kill(true);
                         Log($"Stopped a FIFA 21 {key} left running by a previous launcher session (PID {id}).");
@@ -1169,13 +1169,13 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     }
 
     // ---- the original v6 launch sequence (Launch-UltimateTeam.ps1 local mode / client-pack Start-Aurora21.ps1), EA App path:
-    //      start FIFA 21 -> trust-patch --skip-origin --trust-anchors (Aurora21 server, memory only) -> Aurora21-LocalAuthBridge
+    //      start FIFA 21 -> trust-patch --skip-origin --trust-anchors (Aurora21 server, memory only) -> AntiRevival21-LocalAuthBridge
     //      (one-time local code on stdin) -> hosts routing -> follow a start-up hand-over to a new FIFA21.exe.
     //      The Origin client bootstrap bypass (v6 "direct"/replacement mode for emulated copies) is never applied.
 
     private const string AnchorFile = "local-gos2015-modulus.bin";
     private string TrustRoot => Path.Combine(runtimeRoot, "fifa21-online", "trust");
-    private string AuthBridgeExe => Path.Combine(runtimeRoot, "fifa21-online", "Aurora21-LocalAuthBridge.exe");
+    private string AuthBridgeExe => Path.Combine(runtimeRoot, "fifa21-online", "AntiRevival21-LocalAuthBridge.exe");
 
     /// <summary>Null when the 256-byte anchor (an RSA modulus, e = 65537) verifies the host redirector certificate's signature.</summary>
     private static async Task<string?> VerifyAnchorAsync(string host, byte[] anchor)
@@ -1450,7 +1450,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             }
             Step("Trust patch", true, $"GOS 2015 trust anchor of this session installed in FIFA21.exe PID {done.Pid} (memory only; Origin bootstrap left untouched)");
 
-            Step("Auth bridge", null, "starting Aurora21-LocalAuthBridge with a one-time local code");
+            Step("Auth bridge", null, "starting AntiRevival21-LocalAuthBridge with a one-time local code");
             string? bridgeError = await RunAuthBridgeAsync(done.Pid);
             if (bridgeError is not null && (method == "direct" || Running(done.Pid))) StepFail("Auth bridge", bridgeError);
             if (bridgeError is null) Step("Auth bridge", true, $"local sign-in bridge ready in FIFA21.exe PID {done.Pid}");

@@ -33,7 +33,7 @@ and the Discord bot token, and leaves the server running for manual review.
 Real Discord calls and VPS backup/restart workers are not part of this review.
 
 The production build is committed in
-`../server/src/Aurora21.UltimateTeam.Server/Resources/panel/` and embedded by C#.
+`../server/src/AntiRevival21.UltimateTeam.Server/Resources/panel/` and embedded by C#.
 Commit it with frontend source. `stamp:check` detects stale sources;
 `PanelBuildTests` checks the embedded build. Build frontend and C# sequentially.
 A running server needs a rebuild/restart to serve a changed embedded bundle;

@@ -85,12 +85,12 @@ public partial class PlayWindow : Window
             if (newer)
             {
                 UpdateBannerTitle.Text = $"Anti Revival {latest.Version} is available";
-                UpdateBannerText.Text = (latest.Notes.Length > 0 ? latest.Notes + " " : "") + "Download and install the new launcher, then open it instead of this one.";
+                UpdateBannerText.Text = (latest.Notes.Length > 0 ? latest.Notes + " " : "") + "It installs itself when the launcher starts; if that did not work, download it and run it once: it replaces this launcher.";
                 if (announce || manual)
                 {
                     if (MessageBox.Show(this, $"Anti Revival {latest.Version} is available. You have {runningVersion}.\n\n" +
                                               (latest.Notes.Length > 0 ? latest.Notes + "\n\n" : "") +
-                                              "You need to download and install the new launcher. Download it now?",
+                                              "It could not install itself (no internet or no write access to the launcher's folder). Download it now? Run it once and it replaces this launcher.",
                             "Anti Revival — update available", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                         OpenDownload();
                 }

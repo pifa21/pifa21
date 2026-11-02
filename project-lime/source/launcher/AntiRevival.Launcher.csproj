@@ -29,6 +29,7 @@
     <Compile Include="AntiRevival.SingleFileBootstrap.cs" />
     <Compile Include="AntiRevival.AppPaths.cs" />
     <Compile Include="AntiRevival.RuntimeStore.cs" />
+    <Compile Include="AntiRevival.SelfUpdate.cs" />
     <Resource Include="assets\AntiRevivalLogo.png" />
     <EmbeddedResource Include="launcher-payload.zip" LogicalName="AntiRevival.LauncherPayload.zip" Condition="Exists('launcher-payload.zip')" />
   </ItemGroup>

@@ -25,6 +25,13 @@ public partial class App : Application
         try
         {
             Version? bundled = SingleFileBootstrap.BundledVersion();
+            bool smokeTest = args.Args.Any(argument => string.Equals(argument, "--smoke-test", StringComparison.OrdinalIgnoreCase));
+            // One launcher, updated in place: a newer version replaces this exe and starts instead (SelfUpdate).
+            if (!smokeTest && await SelfUpdate.RunAsync(args.Args, new Progress<string>(bootstrap.Report), bundled))
+            {
+                Shutdown();
+                return;
+            }
             if (Environment.ProcessPath is { } exe) RuntimeStore.WriteLauncherLocation(exe, bundled);
             string runtimeRoot = await SingleFileBootstrap.PrepareAsync(new Progress<string>(bootstrap.Report), CancellationToken.None);
             Window window = CreateMainWindow(runtimeRoot);
