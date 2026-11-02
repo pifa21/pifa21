@@ -1,0 +1,26 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.ActivityPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid>
+      <StackPanel>
+        <TextBlock Text="Launcher activity" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock Text="Every time a player's launcher was opened: when, from which address, and the account that address plays (from its FIFA 21 sessions)." Style="{StaticResource PageSubtitleStyle}" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+        <ComboBox x:Name="DaysBox" Style="{StaticResource DarkComboBoxStyle}" Width="150" Height="44" SelectionChanged="Days_Changed" />
+        <Button x:Name="RefreshButton" Style="{StaticResource SettingsButtonStyle}" Content="Refresh" Width="110" Margin="8,0,0,0" Click="Refresh_Click" />
+      </StackPanel>
+    </Grid>
+    <UniformGrid x:Name="Stats" Grid.Row="1" Columns="4" Margin="0,0,0,14" />
+    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <DockPanel>
+        <Border x:Name="HeaderRow" DockPanel.Dock="Top" Style="{StaticResource RowStyle}" Margin="2,6,2,0" />
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" FontSize="11.5" Margin="14,8,14,10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="Rows" Margin="2,0" /></ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,29 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.PanelPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <StackPanel MaxWidth="760" HorizontalAlignment="Left">
+    <TextBlock x:Name="Title" Style="{StaticResource PageTitleStyle}" />
+    <TextBlock x:Name="Subtitle" Style="{StaticResource PageSubtitleStyle}" />
+    <Border Style="{StaticResource CardBorderStyle}">
+      <StackPanel>
+        <TextBlock Text="Open the panel" Style="{StaticResource SectionTitleStyle}" />
+        <TextBlock Style="{StaticResource BodyTextStyle}" Text="The panel never faces the internet. This app opens an encrypted tunnel to it with your server key and keeps it open until the app closes. Sign in with the Admin Panel name and password (change them under Admin sign-in)." />
+        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+          <Button x:Name="OpenButton" Style="{StaticResource ActionButtonStyle}" Height="46" Width="240" Click="Open_Click" />
+          <Button x:Name="CopyButton" Style="{StaticResource SettingsButtonStyle}" Height="46" Margin="10,0,0,0" Content="Copy address" Click="Copy_Click" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+          <Ellipse x:Name="Dot" Width="8" Height="8" Fill="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+          <TextBlock x:Name="StateText" Text="Not connected." FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="8,0,0,0" />
+        </StackPanel>
+      </StackPanel>
+    </Border>
+    <Border Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
+      <StackPanel>
+        <TextBlock Text="In the panel" Style="{StaticResource SectionTitleStyle}" />
+        <TextBlock x:Name="Features" Style="{StaticResource BodyTextStyle}" />
+      </StackPanel>
+    </Border>
+  </StackPanel>
+</UserControl>

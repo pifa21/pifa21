@@ -82,9 +82,14 @@ def current_version():
     return int(re.search(r"CurrentVersion = (\d+);", source).group(1))
 
 
-def data_bundle(heads):
+def data_bundle(heads, content=False):
     """A tar of the card data to upload: paths relative to the data root."""
     files = [DATA / "custom-players.json", DATA / "rules" / "cards.json"]
+    if content:   # card designs: the art FIFA downloads, its tunables and the pack reveal (add_design.py / make-designs.py)
+        backgrounds = DATA / "contentfifa" / "fut" / "items" / "images" / "backgrounds" / "itemBGs"
+        files += sorted(p for p in backgrounds.rglob("*") if p.is_file())
+        files += sorted((DATA / "contentfifa" / "fut" / "packs" / "packopening").glob("*.json"))
+        files += sorted((DATA / "sbc-art").glob("*.png"))
     folder = DATA / "custom-playerheads"
     if heads == "all":
         files += sorted(folder.glob("p*.dds")) + sorted(folder.glob("p*.png")) + [folder / "README.txt"]
@@ -104,13 +109,25 @@ def main():
     parser.add_argument("--heads", default="none", help="all, none, or comma-separated p<id> names to upload")
     parser.add_argument("--card", type=int, help="a resource id to verify in the catalogue and as a served portrait")
     parser.add_argument("--skip-build", action="store_true", help="upload card data only (no new migration in this deploy)")
+    parser.add_argument("--content", action="store_true", help="also upload the card designs' art (after add_design.py)")
+    parser.add_argument("--status", action="store_true", help="only print the services, migration, last backup and log tail")
+    parser.add_argument("--backup", action="store_true", help="only back up both databases now")
     args = parser.parse_args()
+    if args.status or args.backup:
+        bind = physical_address()
+        if args.backup:
+            ssh("sudo /usr/local/sbin/antirevival-backup", bind)
+        print(ssh("echo SERVICES; systemctl is-active postgresql ar21-server ar21-redirector ar20-server ar-downloads | paste -sd' '; "
+                  "echo MIGRATION; sudo -u postgres psql -d ar21 -tAc 'SELECT max(version) FROM ultimateteam.schema_migrations'; "
+                  "echo BACKUP; sudo ls -t /var/backups/antirevival | head -2; echo UPTIME; uptime -p; "
+                  "echo LOG; journalctl -u ar21-server -u ar20-server -n 25 --no-pager -o short-iso | cut -c1-220", bind))
+        return
     bind = physical_address()
     if bind:
         log(f"A VPN tunnel carries the route to the VPS; uploading from {bind} directly.")
     binary = None if args.skip_build else build()
     version = current_version()
-    bundle, count = data_bundle(args.heads)
+    bundle, count = data_bundle(args.heads, args.content)
 
     log("Backing up both databases on the VPS…")
     ssh("sudo /usr/local/sbin/antirevival-backup", bind)

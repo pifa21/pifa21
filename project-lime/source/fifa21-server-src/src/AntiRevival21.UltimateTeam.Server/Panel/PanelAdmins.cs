@@ -20,7 +20,7 @@ public sealed record PanelSession(string Name, PanelRole Role, DateTimeOffset Ex
 /// out) as a random 256-bit token in an HttpOnly, SameSite=Strict cookie, valid 12 hours. Five failed sign-ins lock sign-in
 /// for 60 seconds. The panel listens on the host PC's loopback only.
 /// </summary>
-public sealed partial class PanelAdmins(string file)
+public sealed partial class PanelAdmins(string file, string? ownerFile = null)
 {
     public const string CookieName = "aurora21_panel";
     private const int Iterations = 210_000;
@@ -43,6 +43,28 @@ public sealed partial class PanelAdmins(string file)
     /// <summary>The administrators file the server was given; ignored (kept so the command line stays the same).</summary>
     public string File { get; } = file;
 
+    /// <summary>
+    /// The owner's sign-in (owner, 2026-11-02: change the name and password from Anti Revival Tools): the file named by
+    /// ANTIREVIVAL_PANEL_OWNER, {"name", "salt", "hash"} (base64, PBKDF2-SHA256, 210 000 rounds, shared with the FIFA 20
+    /// panel), read at every sign-in so a change applies at once; the built-in kevin when it is absent or invalid. Its
+    /// version changes with the hash, so sessions of an old password end.
+    /// </summary>
+    private (string Name, byte[] Salt, byte[] Hash, string Version) Owner()
+    {
+        try
+        {
+            if ((ownerFile ?? Environment.GetEnvironmentVariable("ANTIREVIVAL_PANEL_OWNER")) is { Length: > 0 } path && System.IO.File.Exists(path)
+                && System.Text.Json.Nodes.JsonNode.Parse(System.IO.File.ReadAllText(path)) is System.Text.Json.Nodes.JsonObject owner
+                && owner["name"]?.GetValue<string>() is { } name && NameRule().IsMatch(name)
+                && Convert.FromBase64String(owner["salt"]?.GetValue<string>() ?? "") is { Length: >= 16 } salt
+                && Convert.FromBase64String(owner["hash"]?.GetValue<string>() ?? "") is { Length: 32 } hash)
+                return (name, salt, hash, "owner-" + Convert.ToHexString(hash.AsSpan(0, 6)));
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Text.Json.JsonException
+                                         or FormatException or InvalidOperationException) { }
+        return (OwnerName, OwnerSalt, OwnerHash, OwnerVersion);
+    }
+
     [GeneratedRegex("^[A-Za-z0-9_.-]{3,32}$")]
     public static partial Regex NameRule();
 
@@ -56,7 +78,7 @@ public sealed partial class PanelAdmins(string file)
     public static string RoleName(PanelRole role) => role == PanelRole.Admin ? "admin" : "viewer";
 
     /// <summary>The administrators: kevin only.</summary>
-    public IReadOnlyList<(string Name, PanelRole Role)> List() => [(OwnerName, PanelRole.Admin)];
+    public IReadOnlyList<(string Name, PanelRole Role)> List() => [(Owner().Name, PanelRole.Admin)];
 
     public bool HasAccounts => true;
 
@@ -77,8 +99,9 @@ public sealed partial class PanelAdmins(string file)
                 return new(null, null, "Too many failed sign-ins. Wait a minute, then try again.", (int)Math.Ceiling((_lockedUntil - now).TotalSeconds));
         }
         // The hash is always computed, so a wrong name takes as long as a wrong password.
-        var actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password ?? ""), OwnerSalt, Iterations, HashAlgorithmName.SHA256, OwnerHash.Length);
-        var ok = CryptographicOperations.FixedTimeEquals(actual, OwnerHash) & string.Equals(name?.Trim(), OwnerName, StringComparison.OrdinalIgnoreCase)
+        var owner = Owner();
+        var actual = Rfc2898DeriveBytes.Pbkdf2(Encoding.UTF8.GetBytes(password ?? ""), owner.Salt, Iterations, HashAlgorithmName.SHA256, owner.Hash.Length);
+        var ok = CryptographicOperations.FixedTimeEquals(actual, owner.Hash) & string.Equals(name?.Trim(), owner.Name, StringComparison.OrdinalIgnoreCase)
             & password is not null;
         lock (_gate)
         {
@@ -90,7 +113,7 @@ public sealed partial class PanelAdmins(string file)
             _failures = 0;
         }
         var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-        var session = new PanelSession(OwnerName, PanelRole.Admin, now + SessionLifetime, OwnerVersion);
+        var session = new PanelSession(owner.Name, PanelRole.Admin, now + SessionLifetime, owner.Version);
         _sessions[token] = session;
         return new(session, token, null);
     }
@@ -99,7 +122,8 @@ public sealed partial class PanelAdmins(string file)
     public PanelSession? Find(string? token, DateTimeOffset now)
     {
         if (string.IsNullOrEmpty(token) || !_sessions.TryGetValue(token, out var session)) return null;
-        if (session.Expires <= now || session.Name != OwnerName || session.Version != OwnerVersion)
+        var owner = Owner();
+        if (session.Expires <= now || session.Name != owner.Name || session.Version != owner.Version)
         {
             _sessions.TryRemove(token, out _);
             return null;

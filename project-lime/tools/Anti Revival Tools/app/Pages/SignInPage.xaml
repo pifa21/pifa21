@@ -1,0 +1,25 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.SignInPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <StackPanel MaxWidth="620" HorizontalAlignment="Left">
+    <TextBlock Text="Admin sign-in" Style="{StaticResource PageTitleStyle}" />
+    <TextBlock Text="The name and password of both Admin Panels (FIFA 21 and FIFA 20). Change them any time; sessions signed in with the old password end." Style="{StaticResource PageSubtitleStyle}" />
+    <Border Style="{StaticResource CardBorderStyle}">
+      <StackPanel>
+        <TextBlock Text="CURRENT NAME" Style="{StaticResource FieldLabelStyle}" />
+        <TextBlock x:Name="CurrentText" Text="Reading…" FontSize="15" FontWeight="SemiBold" Margin="0,0,0,16" />
+        <TextBlock Text="NEW NAME" Style="{StaticResource FieldLabelStyle}" />
+        <TextBox x:Name="NameBox" Style="{StaticResource FieldTextBoxStyle}" MaxLength="32" />
+        <TextBlock Text="NEW PASSWORD (AT LEAST 10 CHARACTERS)" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,6" />
+        <PasswordBox x:Name="PasswordBox" Style="{StaticResource FieldPasswordStyle}" />
+        <TextBlock Text="PASSWORD AGAIN" Style="{StaticResource FieldLabelStyle}" Margin="0,12,0,6" />
+        <PasswordBox x:Name="ConfirmBox" Style="{StaticResource FieldPasswordStyle}" />
+        <Button x:Name="SaveButton" Style="{StaticResource ActionButtonStyle}" Height="46" Content="SAVE ON THE SERVER" Margin="0,18,0,0" Click="Save_Click" />
+        <TextBlock x:Name="StatusText" FontSize="12" Margin="0,10,0,0" TextWrapping="Wrap" />
+      </StackPanel>
+    </Border>
+    <TextBlock Style="{StaticResource BodyTextStyle}" Margin="2,12,0,0"
+               Text="The password never leaves this PC: only a PBKDF2-SHA256 hash (random salt, 210 000 rounds) is stored on the server, readable only by the game servers. Nobody can read it back, so keep it somewhere safe; to replace a forgotten one, set a new one here." />
+  </StackPanel>
+</UserControl>

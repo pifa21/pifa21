@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 
@@ -11,6 +13,51 @@ namespace AntiRevival.Launcher;
 internal sealed partial class AccountProfiles(Func<JsonObject> load, Action<Action<JsonObject>> save)
 {
     public static readonly string[] Defaults = ["kevin", "regeed", "kxyn", "Cesar", "jake", "Lime"];
+
+    /// <summary>
+    /// Accounts the owner added in Anti Revival Tools (http://&lt;VPS&gt;/launcher/accounts.json, a JSON list of names), so a
+    /// new account reaches every launcher without an update; cached for starts without the server.
+    /// </summary>
+    public static IReadOnlyList<string> ServerAccounts { get; private set; } = ReadServerCache();
+
+    private static string ServerCachePath => Path.Combine(AppPaths.Fifa21Local, "server-accounts.json");
+
+    private static IReadOnlyList<string> ReadServerCache()
+    {
+        try { return File.Exists(ServerCachePath) ? ParseServerList(File.ReadAllText(ServerCachePath)) : []; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    /// <summary>Valid, unique names from the server's list (anything else in it is ignored).</summary>
+    public static IReadOnlyList<string> ParseServerList(string json)
+    {
+        try
+        {
+            return (JsonNode.Parse(json) as JsonArray ?? []).Select(ReadString).Where(n => n is not null && Problem(n) is null)
+                .Select(n => n!).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        catch (System.Text.Json.JsonException) { return []; }
+    }
+
+    /// <summary>Downloads the server's list; true when it changed (the caller refreshes its account box).</summary>
+    public static async Task<bool> RefreshServerAccountsAsync(string url)
+    {
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            string json = await http.GetStringAsync(url);
+            IReadOnlyList<string> list = ParseServerList(json);
+            if (list.SequenceEqual(ServerAccounts, StringComparer.Ordinal)) return false;
+            ServerAccounts = list;
+            Directory.CreateDirectory(Path.GetDirectoryName(ServerCachePath)!);
+            File.WriteAllText(ServerCachePath, new JsonArray(list.Select(n => (JsonNode)n).ToArray()).ToJsonString());
+            return true;
+        }
+        catch (Exception error) when (error is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
     private const string DefaultHost = "kevin", DefaultGuest = "kevin";
 
     private static readonly HashSet<string> RetiredAccounts = new(StringComparer.OrdinalIgnoreCase)
@@ -23,12 +70,13 @@ internal sealed partial class AccountProfiles(Func<JsonObject> load, Action<Acti
         : !AccountName().IsMatch(account ?? "") ? "Account names are 3-16 letters, digits, '_', '.' or '-' (no spaces)."
         : null;
 
-    /// <summary>The defaults, then every saved name except retired accounts; a name differing only in case is listed once.</summary>
+    /// <summary>The defaults, the owner's server accounts, then every saved name except retired accounts; a name differing only
+    /// in case is listed once.</summary>
     public IReadOnlyList<string> All()
     {
         MigrateRetiredAccount();
         var saved = (load()["accounts"] as JsonArray ?? []).Select(ReadString).Where(name => name is not null && Problem(name) is null).Select(name => name!);
-        return Defaults.Concat(saved).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return Defaults.Concat(ServerAccounts).Concat(saved).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
     public string Selected(bool host) => load()[host ? "hostAccount" : "guestAccount"]?.GetValue<string>() is { } name && Problem(name) is null

@@ -13,6 +13,7 @@ AUTOINCREMENT`` -> ``BIGSERIAL PRIMARY KEY``, ``REAL`` / ``BLOB``. Values travel
 from __future__ import annotations
 
 import ctypes
+import ctypes.util
 import json
 import os
 import re
@@ -70,7 +71,6 @@ def _lib() -> Any:
                     os.add_dll_directory(str(directory))
                 lib = ctypes.CDLL(str(directory / "libpq.dll"))
             else:   # the Linux VPS: the system's libpq (apt package libpq5)
-                import ctypes.util
                 lib = ctypes.CDLL(ctypes.util.find_library("pq") or "libpq.so.5")
             p, i, s = ctypes.c_void_p, ctypes.c_int, ctypes.c_char_p
             for name, res, args in (

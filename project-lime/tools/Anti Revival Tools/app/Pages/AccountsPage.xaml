@@ -1,0 +1,49 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.AccountsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <!-- Every account of one game on the Anti Revival server, from every device: last used, from where, rename, delete. -->
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid>
+      <StackPanel Margin="0,0,130,0">
+        <TextBlock x:Name="Title" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock x:Name="Subtitle" Style="{StaticResource PageSubtitleStyle}" />
+      </StackPanel>
+      <Button x:Name="RefreshButton" Style="{StaticResource SettingsButtonStyle}" Content="Refresh" Width="110" HorizontalAlignment="Right" VerticalAlignment="Top" Click="Refresh_Click" />
+    </Grid>
+
+    <Grid Grid.Row="1" Margin="0,0,0,14">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+      <UniformGrid x:Name="Stats" Columns="3" />
+      <Border x:Name="NewAccountCard" Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="16,12">
+        <StackPanel>
+          <TextBlock Text="NEW ACCOUNT · IN EVERY PLAYER'S LAUNCHER AT ITS NEXT START" Style="{StaticResource FieldLabelStyle}" />
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBox x:Name="NewName" Style="{StaticResource FieldTextBoxStyle}" Tag="Account name" MaxLength="16" KeyDown="NewName_KeyDown" ToolTip="3-16 letters, digits, _ . or -" />
+            <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Height="38" Width="130" Margin="8,0,0,0" Content="CREATE" Click="Create_Click" />
+          </Grid>
+          <WrapPanel x:Name="LauncherNames" Margin="0,8,0,0" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <Border Grid.Row="2" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <DockPanel>
+        <Grid DockPanel.Dock="Top" Margin="14,12,14,4">
+          <TextBox x:Name="Search" Style="{StaticResource FieldTextBoxStyle}" Tag="Search name, address or club" Width="260" HorizontalAlignment="Left" TextChanged="Filter_Changed" ToolTip="Search by name, address or club" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+            <CheckBox x:Name="ShowDevices" Content="Clubs without an account name" IsChecked="True" Margin="0,0,16,0" Checked="Filter_Changed" Unchecked="Filter_Changed" />
+            <CheckBox x:Name="ShowDeleted" Content="Deleted" Checked="Filter_Changed" Unchecked="Filter_Changed" />
+          </StackPanel>
+        </Grid>
+        <Border x:Name="HeaderRow" DockPanel.Dock="Top" Style="{StaticResource RowStyle}" Margin="2,0" />
+        <TextBlock x:Name="StatusText" DockPanel.Dock="Bottom" FontSize="11.5" Margin="14,8,14,10" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" />
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel x:Name="Rows" Margin="2,0" />
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

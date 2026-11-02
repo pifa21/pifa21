@@ -145,6 +145,8 @@ def main():
     parser.add_argument("--resource-id", type=int, help="default: the first free revision of the base")
     parser.add_argument("--label")
     parser.add_argument("--grant-only", action="store_true", help="not in any pick or pack (the Admin Panel grants it)")
+    parser.add_argument("--attributes", type=Path, help="JSON file of the card's own attributes (camelCase, as players.json); "
+                                                         "the face ratings are computed from them")
     parser.add_argument("--dry-run", action="store_true", help="validate and print, change nothing")
     parser.add_argument("--remove", type=int, help="undo the card with this resource id (only if its migration is the newest)")
     if "--remove" in sys.argv:
@@ -170,6 +172,12 @@ def main():
     keeper = (args.position or base["preferredPosition"]) == "GK"
     step = args.rating - base["rating"]
     attributes = moved(base["attributes"], step, keeper)
+    if args.attributes:
+        edited = json.loads(args.attributes.read_text(encoding="utf-8"))
+        unknown = set(edited) - set(attributes) - {"gkDiving", "gkHandling", "gkKicking", "gkReflexes", "gkPositioning", "gkSpeed"}
+        if unknown or any(not isinstance(v, int) or not 0 <= v <= 99 for v in edited.values()):
+            raise SystemExit(f"--attributes must hold whole numbers 0-99 for known attributes (unknown: {sorted(unknown)}).")
+        attributes.update(edited)
     # Every in-game attribute must be the card's own for FIFA to use them (Cards.Metadata): an outfield player's missing
     # goalkeeping ones are 10, as on EA's own outfield cards (gkSpeed 0).
     if not keeper:

@@ -46,7 +46,11 @@ after a restart); Diagnostics shows the route.
 
 ## 2. Admin Panels (owner)
 
-**One click:** run `tools\Owner Tools\Open Admin Panels (VPS).cmd` (needs the owner key `%USERPROFILE%\.ssh\antirevival_vps`); it opens the tunnel and both panels, and closing its window closes the tunnel.
+**One click:** in **Anti Revival Tools** (`Anti Revival Tools.exe` in the project root), *Admin Panel* under FIFA 21 or
+FIFA 20 opens the tunnel and the panel (kept until the app closes). Without the app: `tools\scripts\Open Admin Panels (VPS).cmd`.
+Both need the owner key `%USERPROFILE%\.ssh\antirevival_vps`. The panels' sign-in name and password are set in the app under
+*Admin sign-in* (only a PBKDF2 hash is stored, in `/etc/antirevival/panel-owner.json`; `ANTIREVIVAL_PANEL_OWNER` in both env
+files); until then the built-in `kevin` works.
 
 The panels listen only on the VPS itself; reach them through an encrypted SSH tunnel (no public web port, so no HTTPS
 certificate is needed):
@@ -54,9 +58,9 @@ certificate is needed):
 ```powershell
 ssh -i $HOME\.ssh\<your key> -N -L 18448:127.0.0.1:18448 -L 18460:127.0.0.1:18460 azureuser@20.217.82.57
 ```
-Then open `http://127.0.0.1:18448/panel/` (FIFA 21, sign in as `kevin`) and `http://127.0.0.1:18460/` (FIFA 20). Every
-change is made and stored by the VPS. The owner remote panel tools (`tools\Tools 21`, `tools\Tools 20`, with the
-owner key) also work against the VPS once the Azure ports are open.
+Then open `http://127.0.0.1:18448/panel/` (FIFA 21) and `http://127.0.0.1:18460/` (FIFA 20). Every
+change is made and stored by the VPS. The owner remote panel tools (`tools\legacy\fifa21-host-tools`, `tools\legacy\fifa20-host-tools`,
+with the owner key) also work against the VPS once the Azure ports are open.
 
 ## 3. Operations (on the VPS, `ssh azureuser@20.217.82.57`)
 
@@ -114,13 +118,23 @@ FIFA 21 server: `dotnet test tests/Aurora21.UltimateTeam.Tests` in `source\fifa2
 
 ## 5. Adding cards (owner)
 
-**Card Maker:** run `tools\Owner Tools\Card Maker\Card Maker.cmd`. Choose the player's PNG, a design (Anti Revival
-Red / Green / Teal or an EA design; searchable), type the player's name (it is checked against the game's players; close
-names are suggested), pick the player, the rating and the club, then **Add, test and deploy**. It runs
-`database-setup/custom-cards/add_card.py` (the card, its portrait framed like every custom card, a migration), builds the
-server and runs the card tests (undoing everything if they fail), deploys with `deploy/deploy_fifa21.py` (backup, upload,
-restart, then checks the card is in the catalogue and its portrait is served) and commits locally (push when you want).
+**Anti Revival Tools → FIFA 21 → Cards:** choose or drop the player's picture. Every background-removal tool (BiRefNet
+Portrait, ISNet, U²-Net Human, or "keep as is") cuts the player out, and each shows its cut-out and the card it makes;
+pick the best. The picture is framed like the Błaszczykowski card (face size from the face, hair 8 px from the top, head
+on the right); drag it on the card and zoom with the wheel or slider to adjust. Pick the design (searchable), the player
+and the club (suggestions as you type), position and rating; edit the six ratings or every attribute (the ratings follow
+FIFA's formulas). The preview is the card exactly as FIFA 21 draws it. **Add, test and deploy** runs
+`database-setup/custom-cards/add_card.py`, builds the server and runs the card tests (removing the card again if they
+fail), deploys with `deploy/deploy_fifa21.py` (backup, upload, restart, card and portrait checked) and commits locally.
 FIFA asks the server for portraits, so players need no launcher update; restart FIFA 21 to see a new card.
+
+**Card designs** (same app): choose a picture of the card, drag the corners onto its frame, name it, check the preview
+with a real card on it, then add (`add_design.py`: art, outline, rarity migration; tests; `deploy_fifa21.py --content`).
+
+**Accounts / Launcher activity** (same app): every account of both games from every device with its last session, rename
+(the club moves with it), delete (detached, restorable), new accounts for every launcher; when launchers were opened and by
+which account. Server side: `/usr/local/sbin/antirevival-accounts` (`deploy/linux/antirevival-accounts.py`; it backs up
+first).
 
 **By hand:** `py -3.14 source/fifa21-server-src/database-setup/custom-cards/add_card.py --base <player id> --design 100
 --rating 93 --image player.png`, then `py -3.14 deploy/deploy_fifa21.py --heads p<card id> --card <card id>`.

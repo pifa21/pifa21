@@ -286,33 +286,53 @@ _MAX_PACK_GRANT = 50
 _MAX_COINS = 2_000_000_000
 
 
-class OwnerSignIn:
-    """Anti Revival (owner, 2026-10-19): the FIFA 20 Admin Panel signs in only kevin, checked here on the server."""
+def owner_sign_in_record(path: str | None = None) -> tuple[str, bytes, bytes]:
+    """The owner's name, salt and hash: the file named by ANTIREVIVAL_PANEL_OWNER ({"name", "salt", "hash"}, written by Anti
+    Revival Tools and shared with the FIFA 21 panel), read at every sign-in; the built-in kevin when it is absent or invalid."""
+    path = path if path is not None else os.environ.get("ANTIREVIVAL_PANEL_OWNER", "")
+    try:
+        if path and os.path.isfile(path):
+            data = json.loads(open(path, encoding="utf-8").read())
+            name, salt, digest = str(data["name"]), base64.b64decode(data["salt"]), base64.b64decode(data["hash"])
+            if re.fullmatch(r"[A-Za-z0-9_.-]{3,32}", name) and len(salt) >= 16 and len(digest) == 32:
+                return name, salt, digest
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return _OWNER_NAME, _OWNER_SALT, _OWNER_HASH
 
-    def __init__(self) -> None:
+
+class OwnerSignIn:
+    """Anti Revival (owner, 2026-10-19): the FIFA 20 Admin Panel signs in only the owner, checked here on the server; the
+    name and password can be changed from Anti Revival Tools (owner_sign_in_record). Sessions of an old password end."""
+
+    def __init__(self, owner_file: str | None = None) -> None:
         self.lock = threading.Lock()
-        self.sessions: dict[str, float] = {}
+        self.sessions: dict[str, tuple[float, bytes]] = {}
         self.failures: list[float] = []
+        self.owner_file = owner_file
 
     def sign_in(self, name: Any, password: Any, now: float) -> tuple[str | None, str, int]:
         with self.lock:
             self.failures = [t for t in self.failures if now - t < _LOCK_SECONDS]
             if len(self.failures) >= _LOCK_FAILURES:
                 return None, "Too many failed sign-ins; wait a minute.", 429
-        supplied = hashlib.pbkdf2_hmac("sha256", str(password or "").encode("utf-8"), _OWNER_SALT, _OWNER_ROUNDS)
-        ok = hmac.compare_digest(supplied, _OWNER_HASH) & (str(name or "").strip().lower() == _OWNER_NAME) & (password is not None)
+        owner, salt, digest = owner_sign_in_record(self.owner_file)
+        supplied = hashlib.pbkdf2_hmac("sha256", str(password or "").encode("utf-8"), salt, _OWNER_ROUNDS)
+        ok = hmac.compare_digest(supplied, digest) & (str(name or "").strip().lower() == owner.lower()) & (password is not None)
         with self.lock:
             if not ok:
                 self.failures.append(now)
                 return None, "Wrong administrator name or password.", 401
             token = secrets.token_urlsafe(32)
-            self.sessions = {t: exp for t, exp in self.sessions.items() if exp > now}
-            self.sessions[token] = now + _SESSION_SECONDS
+            self.sessions = {t: v for t, v in self.sessions.items() if v[0] > now}
+            self.sessions[token] = (now + _SESSION_SECONDS, digest)
             return token, "", 200
 
     def valid(self, token: str | None, now: float) -> bool:
+        digest = owner_sign_in_record(self.owner_file)[2]
         with self.lock:
-            return bool(token) and self.sessions.get(token or "", 0) > now
+            expires, signed_with = self.sessions.get(token or "", (0, b""))
+            return bool(token) and expires > now and signed_with == digest
 
     def sign_out(self, token: str | None) -> None:
         with self.lock:

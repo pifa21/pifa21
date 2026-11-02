@@ -1,0 +1,153 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.CardsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:t="clr-namespace:AntiRevival.Tools"
+             Foreground="{DynamicResource PrimaryText}">
+  <!-- FIFA 21 cards: picture (background removed by the chosen tool, framed like the Błaszczykowski card, then moved by
+       hand), design, player, club, rating and every stat, the card exactly as FIFA 21 draws it; add, test, deploy. -->
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="360" /><ColumnDefinition Width="*" MinWidth="340" /><ColumnDefinition Width="400" />
+    </Grid.ColumnDefinitions>
+    <StackPanel Grid.ColumnSpan="3">
+      <TextBlock Text="New card" Style="{StaticResource PageTitleStyle}" />
+      <TextBlock Text="Picture, design, player and stats. The preview is the card exactly as FIFA 21 shows it; Add tests it and puts it on the server."
+                 Style="{StaticResource PageSubtitleStyle}" />
+    </StackPanel>
+
+    <!-- 1 PICTURE + background removal tools -->
+    <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="16" Margin="0,0,14,0" AllowDrop="True" Drop="Picture_Drop" DragOver="Picture_DragOver">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <Border Style="{StaticResource StepBadgeStyle}"><TextBlock Text="1" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" /></Border>
+            <TextBlock Text="Player picture" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+          </StackPanel>
+          <Button x:Name="ChooseButton" Style="{StaticResource ActionButtonStyle}" Height="42" Content="CHOOSE PICTURE…" Click="Choose_Click" />
+          <TextBlock x:Name="PictureText" Text="PNG, JPG or WebP. You can also drop a picture here." Style="{StaticResource BodyTextStyle}" Margin="0,8,0,12" />
+          <TextBlock Text="BACKGROUND REMOVAL · PICK THE BEST RESULT" Style="{StaticResource FieldLabelStyle}" />
+        </StackPanel>
+        <ListBox x:Name="ToolList" Style="{StaticResource TileListStyle}" SelectionChanged="Tool_Changed">
+          <ListBox.ItemsPanel><ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate></ListBox.ItemsPanel>
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <Grid Width="286">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="82" /><ColumnDefinition Width="78" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                <Border Width="76" Height="104" CornerRadius="6" Background="{x:Static t:Ui.Checker}" HorizontalAlignment="Left" ClipToBounds="True">
+                  <Image Source="{Binding CutImage}" Stretch="Uniform" Margin="2" />
+                </Border>
+                <Image Grid.Column="1" Source="{Binding CardImage}" Height="104" Stretch="Uniform" HorizontalAlignment="Left" />
+                <StackPanel Grid.Column="2" Margin="8,2,0,0">
+                  <TextBlock Text="{Binding Label}" FontSize="12.5" FontWeight="Bold" TextWrapping="Wrap" />
+                  <TextBlock Text="{Binding Note}" FontSize="10.5" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,6" />
+                  <TextBlock Text="{Binding Status}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding StatusBrush}" TextWrapping="Wrap" />
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+
+    <!-- THE CARD -->
+    <Border Grid.Row="1" Grid.Column="1" Style="{StaticResource CardBorderStyle}" Padding="16" Margin="0,0,14,0">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+        <Grid x:Name="CardArea" Background="Transparent" ClipToBounds="True" Cursor="SizeAll"
+              MouseLeftButtonDown="Card_MouseDown" MouseMove="Card_MouseMove" MouseLeftButtonUp="Card_MouseUp" MouseWheel="Card_MouseWheel">
+          <Image x:Name="CardImage" Stretch="Uniform" MaxWidth="460" RenderOptions.BitmapScalingMode="HighQuality" />
+          <StackPanel x:Name="CardEmpty" VerticalAlignment="Center" HorizontalAlignment="Center">
+            <TextBlock Text="&#xE8A9;" FontFamily="Segoe MDL2 Assets" FontSize="42" HorizontalAlignment="Center" Foreground="{DynamicResource MutedBrush}" />
+            <TextBlock x:Name="CardEmptyText" Text="Starting the card engine…" FontSize="12.5" Foreground="{DynamicResource SecondaryText}" Margin="20,10,20,0" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+          </StackPanel>
+        </Grid>
+        <StackPanel Grid.Row="1" Margin="0,12,0,0">
+          <TextBlock x:Name="HintText" Text="Drag the picture to move it · mouse wheel to zoom" FontSize="11" Foreground="{DynamicResource SecondaryText}" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" />
+          <Grid Margin="0,10,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+            <TextBlock Text="ZOOM" Style="{StaticResource FieldLabelStyle}" VerticalAlignment="Center" Margin="0,0,10,0" />
+            <Slider x:Name="ZoomSlider" Grid.Column="1" Minimum="0.5" Maximum="1.8" Value="1" VerticalAlignment="Center" ValueChanged="Zoom_Changed" />
+            <TextBlock x:Name="ZoomText" Grid.Column="2" Text="100%" Width="44" TextAlignment="Right" FontSize="11.5" VerticalAlignment="Center" />
+          </Grid>
+          <UniformGrid Columns="3" Margin="0,10,0,0">
+            <Button Style="{StaticResource SmallButtonStyle}" Content="Auto frame" Margin="0,0,4,0" Click="Reset_Click" ToolTip="Back to the framing of every custom card (the Błaszczykowski card)" />
+            <Button Style="{StaticResource SmallButtonStyle}" Content="Centre" Margin="4,0" Click="Centre_Click" />
+            <Button Style="{StaticResource SmallButtonStyle}" Content="Save PNG…" Margin="4,0,0,0" Click="SavePreview_Click" />
+          </UniformGrid>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- DETAILS -->
+    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,14,12,14">
+        <StackPanel Margin="0,0,6,0">
+          <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+            <Border Style="{StaticResource StepBadgeStyle}"><TextBlock Text="2" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" /></Border>
+            <TextBlock Text="Design" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+            <TextBlock x:Name="DesignName" FontSize="12" Foreground="{DynamicResource AccentText}" Margin="10,0,0,0" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBox x:Name="DesignSearch" Style="{StaticResource FieldTextBoxStyle}" Tag="Search designs (name or number)" TextChanged="DesignSearch_Changed" ToolTip="Search designs by name or number" />
+          <ListBox x:Name="DesignList" Style="{StaticResource TileListStyle}" Height="240" Margin="0,8,0,0" SelectionChanged="Design_Changed"
+                   ScrollViewer.VerticalScrollBarVisibility="Auto">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <StackPanel Width="62" ToolTip="{Binding Tip}">
+                  <Image Source="{Binding Thumb}" Height="78" Stretch="Uniform" />
+                  <TextBlock Text="{Binding Name}" FontSize="9.5" TextTrimming="CharacterEllipsis" HorizontalAlignment="Center" Margin="0,3,0,0" Foreground="{DynamicResource SecondaryText}" />
+                </StackPanel>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <StackPanel Orientation="Horizontal" Margin="0,14,0,10">
+            <Border Style="{StaticResource StepBadgeStyle}"><TextBlock Text="3" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" /></Border>
+            <TextBlock Text="Player" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+          </StackPanel>
+          <TextBlock Text="PLAYER (TYPE AND PICK)" Style="{StaticResource FieldLabelStyle}" />
+          <t:SuggestBox x:Name="PlayerBox" />
+          <TextBlock x:Name="PlayerInfo" FontSize="11.5" Foreground="{DynamicResource SecondaryText}" Margin="0,6,0,10" TextWrapping="Wrap" Text="The card uses this player's face, nation and stats." />
+          <TextBlock Text="CLUB" Style="{StaticResource FieldLabelStyle}" />
+          <t:SuggestBox x:Name="ClubBox" />
+          <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock Text="POSITION" Style="{StaticResource FieldLabelStyle}" />
+              <ComboBox x:Name="PositionBox" Style="{StaticResource DarkComboBoxStyle}" Height="38" SelectionChanged="Position_Changed" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="RATING" Style="{StaticResource FieldLabelStyle}" />
+              <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="38" /><ColumnDefinition Width="*" /><ColumnDefinition Width="38" /></Grid.ColumnDefinitions>
+                <Button Style="{StaticResource SmallButtonStyle}" Content="−" Height="38" Padding="0" Click="RatingDown_Click" />
+                <TextBox x:Name="RatingBox" Grid.Column="1" Style="{StaticResource FieldTextBoxStyle}" Margin="4,0" TextAlignment="Center" FontSize="15" FontWeight="Bold" MaxLength="2" Text="90" LostFocus="Rating_Commit" KeyDown="Rating_KeyDown" />
+                <Button Grid.Column="2" Style="{StaticResource SmallButtonStyle}" Content="+" Height="38" Padding="0" Click="RatingUp_Click" />
+              </Grid>
+            </StackPanel>
+          </Grid>
+
+          <StackPanel Orientation="Horizontal" Margin="0,18,0,10">
+            <Border Style="{StaticResource StepBadgeStyle}"><TextBlock Text="4" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" /></Border>
+            <TextBlock Text="Stats" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+          </StackPanel>
+          <UniformGrid x:Name="FaceGrid" Columns="3" Rows="2" />
+          <CheckBox x:Name="AdvancedCheck" Content="Edit every attribute (the six ratings follow FIFA's formulas)" Margin="0,12,0,0" Checked="Advanced_Changed" Unchecked="Advanced_Changed" />
+          <WrapPanel x:Name="AttrPanel" Visibility="Collapsed" Margin="0,8,0,0" />
+          <Button Style="{StaticResource SmallButtonStyle}" Content="Reset stats to the player's" HorizontalAlignment="Left" Margin="0,10,0,0" Click="ResetStats_Click" />
+
+          <StackPanel Orientation="Horizontal" Margin="0,18,0,10">
+            <Border Style="{StaticResource StepBadgeStyle}"><TextBlock Text="5" FontWeight="Bold" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="White" /></Border>
+            <TextBlock Text="Add to the game" Style="{StaticResource SectionTitleStyle}" Margin="0" VerticalAlignment="Center" />
+          </StackPanel>
+          <CheckBox x:Name="PickCheck" IsChecked="True"><TextBlock Text="Also in the Custom Cards pick (otherwise only given from the Admin Panel)" TextWrapping="Wrap" /></CheckBox>
+          <CheckBox x:Name="DeployCheck" Content="Deploy to the server when the tests pass" IsChecked="True" Margin="0,6,0,0" />
+          <Button x:Name="AddButton" Style="{StaticResource ActionButtonStyle}" Height="48" FontSize="13" Content="ADD, TEST AND DEPLOY" Margin="0,12,0,0" Click="Add_Click" />
+          <ProgressBar x:Name="Progress" Margin="0,10,0,0" Maximum="4" Visibility="Collapsed" />
+          <TextBlock x:Name="StageText" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
+          <TextBox x:Name="LogBox" Style="{StaticResource LogBoxStyle}" Height="150" Margin="0,8,0,0" Visibility="Collapsed" />
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,37 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.LauncherPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="380" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <StackPanel>
+      <TextBlock Text="Launcher updates" Style="{StaticResource PageTitleStyle}" />
+      <TextBlock Text="One launcher for every player. An update installs itself in place at the launcher's next start, downloading only the files that changed." Style="{StaticResource PageSubtitleStyle}" />
+      <Border Style="{StaticResource CardBorderStyle}">
+        <StackPanel>
+          <TextBlock Text="ON THE SERVER" Style="{StaticResource FieldLabelStyle}" />
+          <TextBlock x:Name="LiveText" Text="Reading…" FontSize="20" FontWeight="Bold" />
+          <TextBlock x:Name="NotesText" Style="{StaticResource BodyTextStyle}" Margin="0,4,0,0" />
+          <Button Style="{StaticResource SmallButtonStyle}" Content="Copy download link" HorizontalAlignment="Left" Margin="0,12,0,0" Click="CopyLink_Click" />
+        </StackPanel>
+      </Border>
+      <Border Style="{StaticResource CardBorderStyle}" Margin="0,14,0,0">
+        <StackPanel>
+          <TextBlock Text="Publish an update" Style="{StaticResource SectionTitleStyle}" />
+          <TextBlock Style="{StaticResource BodyTextStyle}" Text="Builds the launcher from this project as the next version. New cards and designs do not need this: they reach players from the server." />
+          <TextBlock Text="WHAT CHANGED (PLAYERS SEE THIS)" Style="{StaticResource FieldLabelStyle}" Margin="0,14,0,6" />
+          <TextBox x:Name="NotesBox" Style="{StaticResource FieldTextBoxStyle}" Tag="e.g. Faster matchmaking" />
+          <Button x:Name="PublishButton" Style="{StaticResource ActionButtonStyle}" Height="46" Content="BUILD AND PUBLISH" Margin="0,14,0,0" Click="Publish_Click" />
+          <ProgressBar x:Name="Progress" Maximum="3" Margin="0,10,0,0" Visibility="Collapsed" />
+          <TextBlock x:Name="StageText" FontSize="12" FontWeight="SemiBold" Margin="0,8,0,0" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+    </StackPanel>
+    <Border Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="BUILD LOG" Style="{StaticResource FieldLabelStyle}" Margin="14,12,14,0" />
+        <TextBox x:Name="LogBox" Style="{StaticResource LogBoxStyle}" Background="Transparent" />
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

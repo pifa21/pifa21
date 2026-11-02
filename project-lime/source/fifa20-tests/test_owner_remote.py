@@ -42,7 +42,7 @@ class Signed(unittest.TestCase):
         self.assertEqual(400, self.host.verify(R.sign(self.key, self.host.server_id, "POST", "/api/login", b"{}"))[0])
 
     def test_shipped_key_is_the_fifa21_owner_key(self):
-        source = (Path(__file__).resolve().parents[1] / "fifa21-server-src" / "src" / "Aurora21.UltimateTeam.Server"
+        source = (Path(__file__).resolve().parents[1] / "fifa21-server-src" / "src" / "AntiRevival21.UltimateTeam.Server"
                   / "Panel" / "OwnerRemoteAdmin.cs").read_text(encoding="utf-8")
         self.assertIn(R.OWNER_PUBLIC_KEY[:60], source.replace('"\n        + "', "").replace("\n", ""))
 

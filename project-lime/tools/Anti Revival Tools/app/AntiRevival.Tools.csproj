@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Anti Revival Tools (owner, 2026-11-02): the owner's app, on the launcher's own theme (source/launcher). Card work runs in
+       ../backend (Python 3.14); the server through the owner's SSH key. Built by ../build.ps1 into the project root. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>Anti Revival Tools</AssemblyName>
+    <RootNamespace>AntiRevival.Tools</RootNamespace>
+    <Product>Anti Revival Tools</Product>
+    <Company>Anti Revival</Company>
+    <ApplicationIcon>..\..\..\source\launcher\AntiRevival.ico</ApplicationIcon>
+    <PublishSingleFile>true</PublishSingleFile>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Include="..\..\..\source\launcher\AntiRevival.Theme.xaml" Link="Theme\AntiRevival.Theme.xaml" />
+    <Resource Include="..\..\..\source\launcher\assets\AntiRevivalLogo.png" Link="assets\AntiRevivalLogo.png" />
+  </ItemGroup>
+</Project>

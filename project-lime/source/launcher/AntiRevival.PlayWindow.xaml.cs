@@ -62,7 +62,13 @@ public partial class PlayWindow : Window
         refreshTimer.Start();
         Render();
         UpdateStatusText.Text = $"You have version {runningVersion}.";
-        Loaded += async (_, _) => await CheckForUpdatesAsync(announce: true);
+        Loaded += async (_, _) =>
+        {
+            // Accounts the owner added in Anti Revival Tools appear without a launcher update.
+            if (UpdateCheck.ServerAddress() is { } host && await AccountProfiles.RefreshServerAccountsAsync($"http://{host}/launcher/accounts.json"))
+                RefreshAccounts();
+            await CheckForUpdatesAsync(announce: true);
+        };
     }
 
     // ------------------------------------------------------------------ updates

@@ -204,6 +204,13 @@ def head_mask(design, size):
     return inside.crop((round(box[0]), round(box[1]), round(box[0] + w), round(box[1] + w * 256 / 220))).resize(size, Image.LANCZOS)
 
 
+# Designs imported with database-setup/custom-cards/add_design.py (owner tools): same keys as DESIGNS, the image in designs/.
+EXTRA_DESIGNS = HERE / "designs" / "extra-designs.json"
+if EXTRA_DESIGNS.exists():
+    DESIGNS += [dict(d, art=tuple(d["art"]), frame=tuple(d["frame"]), border=tuple(d["border"]))
+                for d in json.loads(EXTRA_DESIGNS.read_text(encoding="utf-8"))]
+
+
 def render(entry, design, head_file):
     """The card as FIFA 21 draws it in game: the rarity's downloaded art, the player's portrait where FIFA draws the head
     canvas, and FIFA's layout (LAYOUT) with the real flag and club badge."""
