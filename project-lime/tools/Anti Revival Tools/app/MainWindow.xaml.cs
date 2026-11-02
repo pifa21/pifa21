@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private static readonly NavItem[] Fifa21 =
     [
         new("21-cards", "Cards", "", () => new CardsPage()),
+        new("21-custom", "Custom Cards", "", () => new CustomCardsPage()),
         new("21-designs", "Card designs", "", () => new DesignsPage()),
         new("21-accounts", "Accounts", "", () => new AccountsPage("21")),
         new("21-server", "Server", "", () => new ServerPage("21")),
@@ -78,7 +79,15 @@ public partial class MainWindow : Window
     {
         _lastPage[_game] = item.Key;
         if (!_pages.TryGetValue(item.Key, out var page)) _pages[item.Key] = page = item.Make();
+        else if (page is CustomCardsPage cards) cards.Reload();
         PageHost.Content = page;
+    }
+
+    /// <summary>Custom Cards > Edit image: the Cards page, editing that card's picture.</summary>
+    public void EditCardImage(long card)
+    {
+        NavPanel.Children.OfType<RadioButton>().First(r => ((NavItem)r.DataContext).Key == "21-cards").IsChecked = true;
+        _ = ((CardsPage)_pages["21-cards"]).EditCardAsync(card);
     }
 
     private async Task CheckServerAsync()

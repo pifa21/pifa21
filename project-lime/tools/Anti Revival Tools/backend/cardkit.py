@@ -261,6 +261,76 @@ class Kit:
         return {"attrs": attrs, "faces": self.faces(attrs, keeper), "labels": [l[:3].upper() for l in labels], "groups": groups}
 
 
+# ---- the custom cards installed in this project (Custom Cards page)
+# Where each rules list puts a card in the game (rules/cards.json customCards, ResourcePools).
+WHERE = {"pick": "Custom Cards pick", "designs": "Custom Cards pick · Special Designs pick", "designsMore": "Custom Cards pick · Special Designs pick",
+         "sbc": "SBC reward", "designSbc": "SBC reward", "icons": "Custom Icon (SBC / Admin Panel)", "iconsMore": "Custom Icon (SBC / Admin Panel)",
+         "iconVersions": "Custom Icons pick"}
+MIGRATIONS = SERVER / "database-setup" / "migrations"
+
+
+def custom_cards(kit):
+    """Every custom card: its data, the picks and SBCs that hand it out, the files that install it."""
+    customs = json.loads((DATA / "custom-players.json").read_text(encoding="utf-8"))
+    rules = json.loads((DATA / "rules" / "cards.json").read_text(encoding="utf-8"))["customCards"]
+    texts = [(m.name, m.read_text(encoding="utf-8", errors="replace")) for m in sorted(MIGRATIONS.glob("[0-9][0-9][0-9]-*.sql"))]
+    disabled = set(rules.get("disabled", []))
+    newest = texts[-1][0] if texts else ""
+    out = []
+    for rid, c in customs.items():
+        lists = [k for k, v in rules.items() if isinstance(v, list) and int(rid) in v and k != "disabled"]
+        where = sorted({WHERE[k] for k in lists if k in WHERE}) or (["Pro Card Pack · Admin Panel"] if "Pro" in c.get("customCard", "") else ["Admin Panel only"])
+        own = next((n for n, _ in texts if n.endswith(f"-card-{rid}.sql")), None)
+        migration = own or next((n for n, t in texts if rid in t), None)
+        design = kit.designs.get(c.get("rareflag"), (f"Design {c.get('rareflag')}",))[0]
+        club = kit.club_by_team.get(c.get("teamid"))
+        head = DATA / "custom-playerheads" / f"p{rid}.png"
+        out.append({"id": int(rid), "label": c.get("customCard") or c.get("commonName") or c.get("lastName"),
+                    "name": c.get("commonName") or c.get("lastName") or c.get("name"), "rating": c.get("rating"),
+                    "position": c.get("preferredPosition"), "design": design, "rareflag": c.get("rareflag"),
+                    "club": club[0] if club else "", "lists": lists, "where": where, "disabled": int(rid) in disabled,
+                    "migration": migration, "addedByTools": bool(own), "newest": own == newest,
+                    "files": [str(DATA / "custom-players.json"), str(DATA / "rules" / "cards.json"), str(MIGRATIONS / migration) if migration else "",
+                              str(DATA / "custom-playerheads" / f"p{rid}.dds"), str(head)]})
+    return sorted(out, key=lambda r: (-r["id"] if r["addedByTools"] else 0, -(r["rating"] or 0)))
+
+
+def card_info(kit, rid):
+    """An installed card, for editing its picture: what render() needs, and a copy of its current portrait."""
+    c = json.loads((DATA / "custom-players.json").read_text(encoding="utf-8"))[str(rid)]
+    head = DATA / "custom-playerheads" / f"p{rid}.png"
+    current = None
+    if head.exists():
+        current = Path(tempfile.mkdtemp(prefix="ar-head-")) / f"p{rid}.png"
+        shutil.copyfile(head, current)
+    club = kit.club_by_team.get(c.get("teamid"))
+    return {"card": int(rid), "label": c.get("customCard", ""), "rid": str(c.get("assetId")), "name": c.get("commonName") or c.get("lastName") or c.get("name"),
+            "rating": c["rating"], "position": c["preferredPosition"], "flag": c.get("rareflag"), "attrs": c.get("attributes", {}),
+            "club": {"name": club[0], "team": club[1], "league": club[2]} if club else None, "current": str(current) if current else None,
+            "design": kit.designs.get(c.get("rareflag"), ("",))[0]}
+
+
+def card_thumb(kit, rid):
+    """A small picture of an installed card, as FIFA draws it (cached by its data)."""
+    customs = json.loads((DATA / "custom-players.json").read_text(encoding="utf-8"))
+    c = customs[str(rid)]
+    head = DATA / "custom-playerheads" / f"p{rid}.png"
+    key = hashlib.sha1((json.dumps(c, sort_keys=True) + str(head.stat().st_mtime if head.exists() else 0)).encode()).hexdigest()[:12]
+    CACHE.mkdir(parents=True, exist_ok=True)
+    out = CACHE / f"card320-{rid}-{key}.png"
+    if not out.exists():
+        design = kit.designs.get(c.get("rareflag"), kit.designs[100])[1]
+        entry = {"rating": c["rating"], "preferredPosition": c["preferredPosition"], "nationName": kit.players.get(str(c.get("assetId")), {}).get("nationName", ""),
+                 "nation": c.get("nation"), "teamid": c.get("teamid"), "face": c.get("face") or [0] * 6,
+                 "commonName": c.get("commonName") or c.get("lastName") or c.get("name"), "customCard": c.get("customCard", "")}
+        card = kit.render(entry, design, head if head.exists() else None)
+        box = card.getchannel("A").getbbox()
+        card = card.crop(box) if box else card
+        card.thumbnail((320, 450), Image.LANCZOS)
+        card.save(out)
+    return out
+
+
 # ---- the picture
 def cut_out(photo, model, out):
     """The player cut out of the photo with one model (or kept, when it already is a cut-out)."""
@@ -297,12 +367,14 @@ def auto_place(cut):
     return [s, (CANVAS_W - image.width * s) / 2, 8], False
 
 
-def portrait(cut, place):
-    """The 220 x 256 portrait FIFA gets (EA's fades, make_promo_portrait) and the 880 x 1024 template canvas."""
+def portrait(cut, place, fade=True):
+    """The 220 x 256 portrait FIFA gets (EA's fades, make_promo_portrait) and the 880 x 1024 template canvas. fade False: a
+    card's installed portrait being moved (its fades are already in it)."""
     image = Image.open(cut).convert("RGBA")
     s, x, y = place
     canvas = Image.new("RGBA", (CANVAS_W, CANVAS_H), (0, 0, 0, 0))
     big = image.resize((max(1, round(image.width * s)), max(1, round(image.height * s))), Image.LANCZOS)
     canvas.paste(big, (round(x), round(y)), big)
-    rgba = kit.corner_fade(kit.fade(kit.resize_premultiplied(canvas)))
+    rgba = kit.resize_premultiplied(canvas)
+    rgba = kit.corner_fade(kit.fade(rgba)) if fade else rgba
     return Image.fromarray(np.clip(np.rint(rgba * 255), 0, 255).astype(np.uint8), "RGBA"), canvas

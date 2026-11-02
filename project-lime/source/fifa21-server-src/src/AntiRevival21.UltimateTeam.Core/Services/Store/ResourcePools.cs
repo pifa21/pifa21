@@ -112,6 +112,13 @@ public sealed class ResourcePools
     private static HashSet<long> InCatalog(ContentSnapshot snapshot, IEnumerable<long> ids) =>
         ids.Where(id => snapshot.Players.Find(id) is not null).ToHashSet();
 
+    /// <summary>The custom cards of a pool the owner has not turned off (Anti Revival Tools, Custom Cards).</summary>
+    private IEnumerable<long> Enabled(ContentSnapshot? snapshot, IEnumerable<long> ids)
+    {
+        var disabled = (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.Disabled;
+        return ids.Where(id => !disabled.Contains(id));
+    }
+
     public IReadOnlySet<long> PrimeIconCards() => At(_game.Live.Snapshot).PrimeIcons;
 
     public IReadOnlySet<long> FlashbackCards() => At(_game.Live.Snapshot).Flashbacks;
@@ -164,10 +171,10 @@ public sealed class ResourcePools
             RageedCard => (snapshot ?? _game.Live.Snapshot).Players.Find(RageedCardResourceId) is null
                 ? new HashSet<long>()
                 : new HashSet<long> { RageedCardResourceId },
-            CustomCards => InCatalog(snapshot ?? _game.Live.Snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.Pick
-                .Concat((snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.AllDesigns)),
-            CustomDesigns => InCatalog(snapshot ?? _game.Live.Snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.AllDesigns),
-            CustomIcons => InCatalog(snapshot ?? _game.Live.Snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.IconVersions),   // migration 208: the Baby / Mid / Prime Icons
+            CustomCards => InCatalog(snapshot ?? _game.Live.Snapshot, Enabled(snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.Pick
+                .Concat((snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.AllDesigns))),
+            CustomDesigns => InCatalog(snapshot ?? _game.Live.Snapshot, Enabled(snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.AllDesigns)),
+            CustomIcons => InCatalog(snapshot ?? _game.Live.Snapshot, Enabled(snapshot, (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.IconVersions)),   // migration 208: the Baby / Mid / Prime Icons
             _ when name.StartsWith(CustomCardPrefix, StringComparison.Ordinal)
                 && long.TryParse(name.AsSpan(CustomCardPrefix.Length), out var card)
                 && (snapshot ?? _game.Live.Snapshot).Rules.Cards.CustomCards.IsSbcReward(card)

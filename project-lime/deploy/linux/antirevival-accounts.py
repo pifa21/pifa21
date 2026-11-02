@@ -10,6 +10,7 @@ Installed as /usr/local/sbin/antirevival-accounts (run with sudo). Every command
     rename20 ACCOUNT_ID NEW      FIFA 20: new user name and persona name
     delete20 ACCOUNT_ID          FIFA 20: account disabled and signed out (restore20 enables it again)
     restore20 ACCOUNT_ID
+    cards                        FIFA 21 custom cards: in the live catalogue, clubs owning them, portrait served, disabled list
     launcher-add NAME / launcher-remove NAME   the names every launcher offers (downloads/launcher/accounts.json)
 Each change backs up both databases first (antirevival-backup). FIFA 21 changes stop ar21-server for a few seconds, since the
 server keeps open clubs in memory. Club data itself (items, coins, squads) is never changed or removed.
@@ -151,6 +152,23 @@ def launches(days):
     return {"ok": True, "launches": rows[::-1]}
 
 
+# ---- custom cards
+DATA21 = os.environ.get("AR_ACCOUNTS_DATA21", "/opt/antirevival/fifa21/data/ultimateteam21")
+
+
+def cards():
+    rows = sql(DB21, """
+        SELECT d.native_resource_id AS id, p.rating, p.custom_card_label AS label,
+               (SELECT count(DISTINCT i.club_id) FROM ultimateteam.items i WHERE i.definition_id = d.definition_id) AS clubs,
+               (SELECT count(*) FROM ultimateteam.items i WHERE i.definition_id = d.definition_id) AS copies
+        FROM ultimateteam.item_definitions d JOIN ultimateteam.player_card_definitions p USING (definition_id)
+        WHERE d.family_id = 1 AND p.custom_card_label IS NOT NULL ORDER BY d.native_resource_id""")
+    heads = {int(n[1:].split(".")[0]) for n in os.listdir(f"{DATA21}/custom-playerheads") if n.startswith("p") and n.endswith(".dds")}
+    rules = read_json(f"{DATA21}/rules/cards.json", {}).get("customCards", {})
+    migration = sql(DB21, "SELECT max(version) AS v FROM ultimateteam.schema_migrations")[0]["v"]
+    return {"ok": True, "cards": rows, "portraits": sorted(heads), "disabled": rules.get("disabled", []), "migration": migration}
+
+
 # ---- FIFA 21 changes
 def fifa21_change(club_id, target_name, display):
     club = sql(DB21, "SELECT id, persona_id, display_name FROM ultimateteam.clubs WHERE id = :'p0'::bigint", club_id)
@@ -224,6 +242,8 @@ def main(argv):
     command = argv[1] if len(argv) > 1 else "list"
     if command == "list":
         result = list_accounts()
+    elif command == "cards":
+        result = cards()
     elif command == "launches":
         result = launches(int(argv[argv.index("--days") + 1]) if "--days" in argv else 7)
     elif command == "rename21" and len(argv) == 4 and argv[2].isdigit():

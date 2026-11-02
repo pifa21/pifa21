@@ -131,6 +131,13 @@ FIFA asks the server for portraits, so players need no launcher update; restart 
 **Card designs** (same app): choose a picture of the card, drag the corners onto its frame, name it, check the preview
 with a real card on it, then add (`add_design.py`: art, outline, rarity migration; tests; `deploy_fifa21.py --content`).
 
+**Custom Cards** (same app): every custom card with its picture, the picks and SBCs that hand it out, whether it is on
+the server, how many clubs own it, and its files (project and server). **Edit image**: move the current picture or upload a
+new one (background-removal tools compared), Save uploads the portrait (old one kept in the tools cache) and every owner
+sees it at the next FIFA 21 start. **Disable / Enable**: rules `customCards.disabled` (no pick or pack gives it; owned copies
+stay; the Admin Panel can still give it). **Delete**: only a card added here that never reached the server (a card on the
+server stays in the catalogue so no club loses a player).
+
 **Accounts / Launcher activity** (same app): every account of both games from every device with its last session, rename
 (the club moves with it), delete (detached, restorable), new accounts for every launcher; when launchers were opened and by
 which account. Server side: `/usr/local/sbin/antirevival-accounts` (`deploy/linux/antirevival-accounts.py`; it backs up

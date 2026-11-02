@@ -190,6 +190,7 @@
   <!-- Suggestions under a text box. -->
   <Style x:Key="SuggestItemStyle" TargetType="ListBoxItem">
     <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="Foreground" Value="{DynamicResource PrimaryText}" />
     <Setter Property="Template">
       <Setter.Value>
         <ControlTemplate TargetType="ListBoxItem">

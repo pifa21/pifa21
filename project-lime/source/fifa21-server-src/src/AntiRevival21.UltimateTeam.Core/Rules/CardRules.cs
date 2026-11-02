@@ -249,6 +249,12 @@ public sealed class CustomCardRules
     /// <summary>The Anti Revival Icons (migration 208): Baby, Mid and Prime cards in the green Icon design; the Custom Icons pick's pool.</summary>
     public HashSet<long> IconVersions { get; set; } = [];
 
+    /// <summary>
+    /// Cards the owner turned off in Anti Revival Tools (Custom Cards, 2026-11-02): no pick or pack offers them; copies clubs
+    /// own stay as they are, and they stay grant-only (the Admin Panel can still give one).
+    /// </summary>
+    public HashSet<long> Disabled { get; set; } = [];
+
     /// <summary>Every design card of the Custom Cards pick.</summary>
     public IEnumerable<long> AllDesigns => Designs.Concat(DesignsMore);
 

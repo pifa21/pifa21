@@ -10,9 +10,16 @@
     <Grid.ColumnDefinitions>
       <ColumnDefinition Width="360" /><ColumnDefinition Width="*" MinWidth="340" /><ColumnDefinition Width="400" />
     </Grid.ColumnDefinitions>
-    <StackPanel Grid.ColumnSpan="3">
-      <TextBlock Text="New card" Style="{StaticResource PageTitleStyle}" />
-      <TextBlock Text="Picture, design, player and stats. The preview is the card exactly as FIFA 21 shows it; Add tests it and puts it on the server."
+    <Border x:Name="EditBanner" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed" Padding="14,8" CornerRadius="10"
+            Background="{DynamicResource ThemeBrush_FF2A1838_Background}" BorderBrush="{DynamicResource ThemeBrush_FF9B5CE0_BorderBrush}" BorderThickness="1">
+      <StackPanel Orientation="Horizontal">
+        <TextBlock x:Name="EditBannerText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,12,0" />
+        <Button Style="{StaticResource SmallButtonStyle}" Content="Cancel editing" Click="CancelEdit_Click" />
+      </StackPanel>
+    </Border>
+    <StackPanel Grid.ColumnSpan="3" Margin="0,0,330,0">
+      <TextBlock x:Name="PageTitle" Text="New card" Style="{StaticResource PageTitleStyle}" />
+      <TextBlock x:Name="PageSub" Text="Picture, design, player and stats. The preview is the card exactly as FIFA 21 shows it; Add tests it and puts it on the server."
                  Style="{StaticResource PageSubtitleStyle}" />
     </StackPanel>
 

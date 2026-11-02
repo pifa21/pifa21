@@ -2,6 +2,8 @@
 is shown in the app's log, the last line is "RESULT {json}".
     py -3.14 pipelines.py card    spec.json   picture + design + player + stats -> add_card.py, card tests, deploy, commit
     py -3.14 pipelines.py design  spec.json   card picture + frame + name        -> add_design.py, tests, deploy --content
+    py -3.14 pipelines.py cardstate spec.json  {ids, disabled}: turn custom cards off (no pick/pack gives them) or on again
+    py -3.14 pipelines.py carddelete spec.json {id}: a card added here and never deployed, removed from the project
     py -3.14 pipelines.py publish spec.json   launcher update (only changed files) every player installs at the next start
 A card or design that fails its tests is removed again; club data is never touched (deploy backs up both databases first).
 """
@@ -149,6 +151,99 @@ def design(spec):
     return {"ok": True, **added}
 
 
+RULES = cardkit.DATA / "rules" / "cards.json"
+
+
+def cardimage(spec):
+    """A card's new picture (spec: card, cut, place, fade): its portrait in custom-playerheads (the old one kept in the
+    tools cache), uploaded with deploy_fifa21.py --heads p<id> --skip-build. Every club's copy uses it: FIFA asks the server
+    for a card's portrait, so players see it the next time FIFA 21 starts. The old portrait comes back if the upload fails."""
+    preflight()
+    rid = int(spec["card"])
+    heads = cardkit.DATA / "custom-playerheads"
+    work = Path(tempfile.mkdtemp(prefix="ar-image-"))
+    backup = cardkit.CACHE / "portrait-backups" / f"p{rid}-{int(__import__('time').time())}"
+    try:
+        stage(1, 2, "Making the portrait")
+        _, canvas = cardkit.portrait(spec["cut"], spec["place"], spec.get("fade", True))
+        canvas.save(work / "portrait.png")
+        fade = bool(spec.get("fade", True))
+        cardkit.kit.convert(work / "portrait.png", str(rid), work, apply_fade=fade, apply_corner_fade=fade)
+        backup.mkdir(parents=True, exist_ok=True)
+        for suffix in (".dds", ".png"):
+            if (heads / f"p{rid}{suffix}").exists():
+                shutil.copyfile(heads / f"p{rid}{suffix}", backup / f"p{rid}{suffix}")
+            shutil.copyfile(work / f"p{rid}{suffix}", heads / f"p{rid}{suffix}")
+        say(f"Old portrait kept in {backup}")
+        try:
+            stage(2, 2, "Putting it on the server")
+            stream([sys.executable, str(ROOT / "deploy" / "deploy_fifa21.py"), "--heads", f"p{rid}", "--card", str(rid), "--skip-build"])
+        except RuntimeError as error:
+            for suffix in (".dds", ".png"):
+                if (backup / f"p{rid}{suffix}").exists():
+                    shutil.copyfile(backup / f"p{rid}{suffix}", heads / f"p{rid}{suffix}")
+            return {"ok": False, "error": f"{error}; the old picture was put back"}
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return {"ok": True, "card": rid}
+
+
+def set_disabled(ids):
+    """rules/cards.json customCards.disabled = ids, keeping the file's own layout."""
+    import re
+    text = RULES.read_text(encoding="utf-8")
+    line = '"disabled": [' + ", ".join(str(i) for i in sorted(ids)) + "]"
+    if re.search(r'"disabled": \[[^\]]*\]', text):
+        text = re.sub(r'"disabled": \[[^\]]*\]', line, text, count=1)
+    else:   # after the last list of customCards (iconVersions)
+        start = text.index('"iconVersions": [')
+        end = text.index("]", start) + 1
+        text = text[:end] + ",\n    " + line + text[end:]
+    RULES.write_text(text, encoding="utf-8")
+    assert sorted(json.loads(text)["customCards"]["disabled"]) == sorted(ids)
+
+
+def cardstate(spec):
+    """Disable or enable custom cards: the rules list the server reads (no pick or pack offers a disabled card; owned copies
+    stay), uploaded with deploy_fifa21.py --skip-build (backup, upload, restart)."""
+    preflight()
+    current = set(json.loads(RULES.read_text(encoding="utf-8"))["customCards"].get("disabled", []))
+    ids = {int(i) for i in spec["ids"]}
+    wanted = (current | ids) if spec["disabled"] else (current - ids)
+    stage(1, 2, "Updating the card rules")
+    set_disabled(wanted)
+    try:
+        stage(2, 2, "Putting them on the server")
+        stream([sys.executable, str(ROOT / "deploy" / "deploy_fifa21.py"), "--skip-build"])
+    except RuntimeError as error:
+        set_disabled(current)
+        return {"ok": False, "error": f"{error}; nothing was changed"}
+    commit(f"Anti Revival Tools: custom cards {'disabled' if spec['disabled'] else 'enabled'}: {', '.join(map(str, sorted(ids)))}",
+           ["source/fifa21-online/runtime-source/ultimateteam21/rules/cards.json"])
+    return {"ok": True, "disabled": sorted(wanted)}
+
+
+def live_cards():
+    out = subprocess.run(["ssh", "-i", str(SSH_KEY), "-o", "BatchMode=yes", "-o", "ConnectTimeout=20", "azureuser@20.217.82.57",
+                          "sudo /usr/local/sbin/antirevival-accounts cards"], capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                         creationflags=cardkit.NO_WINDOW)
+    data = json.loads(out.stdout.strip().splitlines()[-1])
+    return {c["id"]: c for c in data["cards"]}
+
+
+def carddelete(spec):
+    """Removes a card added here that never reached the server (add_card.py --remove: data, rules, portrait, migration). A
+    card on the server stays in the catalogue: clubs may own it, and removing it would take players from their clubs."""
+    rid = int(spec["id"])
+    stage(1, 2, "Checking the server")
+    live = live_cards()
+    if rid in live:
+        raise RuntimeError(f"card {rid} is on the server (owned by {live[rid]['clubs']} clubs): disable it instead")
+    stage(2, 2, "Removing it from the project")
+    stream([sys.executable, str(cardkit.CUSTOM_CARDS / "add_card.py"), "--remove", str(rid)])
+    return {"ok": True, "removed": rid}
+
+
 def publish(spec):
     """spec: notes. The next patch version after the server's; only changed files reach players."""
     preflight()
@@ -180,7 +275,8 @@ def publish(spec):
 def main():
     job, spec = sys.argv[1], json.loads(Path(sys.argv[2]).read_text(encoding="utf-8"))
     try:
-        result = {"card": card, "design": design, "publish": publish}[job](spec)
+        result = {"card": card, "design": design, "publish": publish, "cardstate": cardstate, "carddelete": carddelete,
+                  "cardimage": cardimage}[job](spec)
     except (RuntimeError, OSError, ValueError, KeyError, StopIteration) as error:
         say(f"FAILED: {error}")
         result = {"ok": False, "error": str(error)}

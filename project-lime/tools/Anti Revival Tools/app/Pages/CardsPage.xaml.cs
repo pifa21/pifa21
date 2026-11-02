@@ -27,6 +27,7 @@ public sealed class ToolResult : INotifyPropertyChanged
     public string Model { get; init; } = "";
     public string Label { get; init; } = "";
     public string Note { get; init; } = "";
+    public bool Fade { get; init; } = true;   // false: a card's installed portrait (its fades are already in it)
     public string? Cut { get; set; }
     public double[]? Place { get; set; }
     public bool Face { get; set; }
@@ -68,6 +69,8 @@ public partial class CardsPage : UserControl
     private Point? _drag;
     private string? _lastCard;
     private int _pictureRun;
+    private long? _editCard;      // editing an installed card's picture (Custom Cards > Edit image)
+    private string? _editName, _editLabel;
 
     public CardsPage()
     {
@@ -373,7 +376,9 @@ public partial class CardsPage : UserControl
         {
             ["flag"] = Design?.Flag ?? 100, ["rid"] = _rid, ["rating"] = _rating, ["position"] = PositionBox.SelectedItem as string ?? "ST",
             ["team"] = _club?["team"]?.DeepClone(), ["attrs"] = new JsonObject(_attrs.Select(a => KeyValuePair.Create(a.Key, (JsonNode?)a.Value))),
+            ["fade"] = _tool?.Fade ?? true,
         };
+        if (_editName != null) request["name"] = _editName;
         if (cut != null && place != null)
         {
             request["cut"] = cut;
@@ -447,7 +452,9 @@ public partial class CardsPage : UserControl
     {
         try
         {
-            var r = await Backend.Instance.CallAsync("render", CardRequest(tool.Cut, tool.Place));
+            var request = CardRequest(tool.Cut, tool.Place);
+            request["fade"] = tool.Fade;
+            var r = await Backend.Instance.CallAsync("render", request);
             tool.CardImage = Ui.Load(r.S("card"));
             TryDelete(r.S("card"));
         }
@@ -527,10 +534,134 @@ public partial class CardsPage : UserControl
         if (dialog.ShowDialog() == true) File.Copy(_lastCard, dialog.FileName, true);
     }
 
+    // ------------------------------------------------------------------ editing an installed card's picture
+    private IEnumerable<UIElement> CardFields => [DesignSearch, PlayerBox, ClubBox, PositionBox, RatingBox, AdvancedCheck, PickCheck, DeployCheck];
+
+    /// <summary>Opens an installed card: its current picture (move or zoom it) or a new one; Save puts the portrait on the server.</summary>
+    public async Task EditCardAsync(long card)
+    {
+        await InitAsync();
+        try
+        {
+            var info = await Backend.Instance.CallAsync("cardinfo", new JsonObject { ["card"] = card });
+            _editCard = card;
+            _editName = info.S("name");
+            _editLabel = info.S("label");
+            _rid = info.S("rid");
+            _rating = (int)info.L("rating");
+            _club = info["club"]?.DeepClone() as JsonObject;
+            _attrs = info["attrs"]!.AsObject().ToDictionary(a => a.Key, a => (int)a.Value!.GetValue<double>());
+            _updating = true;
+            RatingBox.Text = _rating.ToString();
+            PositionBox.SelectedItem = info.S("position");
+            PlayerBox.SetText(_editName);
+            ClubBox.SetText(_club?.S("name") ?? "");
+            DesignSearch.Text = "";
+            DesignList.SelectedItem = _designs.FirstOrDefault(d => d.Flag == info.L("flag"));
+            _updating = false;
+            foreach (var field in CardFields) field.IsEnabled = false;
+            DesignList.IsHitTestVisible = false;   // locked (a disabled ListBox turns white)
+            DesignList.Opacity = 0.55;
+            PlayerInfo.Text = $"Editing the picture of {_editLabel} (id {card}). Its stats and design stay as they are.";
+            PlayerInfo.Foreground = Ui.Brush("AccentText");
+            PageTitle.Text = "Edit card picture";
+            PageSub.Text = "Move or zoom the current picture, or choose a new one (the background-removal tools compare as usual). Save puts it on the server; every club that owns the card sees it.";
+            EditBannerText.Text = _editLabel;
+            EditBanner.Visibility = Visibility.Visible;
+            AddButton.Content = "SAVE PICTURE AND SYNC";
+            StageText.Text = "";
+            await StatsAsync(new JsonObject { ["op"] = "show" });
+            // The installed portrait as the starting point: 220 x 256, a quarter of the template.
+            _pictureRun++;
+            var tools = _tools.Where(t => t.Model != "current").ToList();
+            foreach (var t in tools)
+            {
+                t.Cut = null; t.CutImage = null; t.CardImage = null;
+                t.Status = "Choose a new picture to compare"; t.StatusBrush = Ui.Brush("SecondaryText");
+            }
+            var current = new ToolResult
+            {
+                Model = "current", Label = "Current picture", Note = "The picture the card has now", Fade = false,
+                Cut = info["current"]?.ToString(), Place = [4, 0, 0], Face = true, Status = "Installed now", StatusBrush = Ui.Brush("SuccessBrush"),
+            };
+            current.CutImage = Ui.Load(current.Cut);
+            _tools = [current, .. tools];
+            ToolList.ItemsSource = _tools;
+            PictureText.Text = "Current picture (or choose a new one)";
+            ToolList.SelectedItem = current;
+            _ = RenderToolAsync(current);
+        }
+        catch (Exception error) { Ui.Error(error.Message); }
+    }
+
+    private void CancelEdit_Click(object sender, RoutedEventArgs e) => EndEdit();
+
+    private void EndEdit()
+    {
+        _editCard = null;
+        _editName = _editLabel = null;
+        foreach (var field in CardFields) field.IsEnabled = true;
+        DesignList.IsHitTestVisible = true;
+        DesignList.Opacity = 1;
+        _tools = _tools.Where(t => t.Model != "current").ToList();
+        ToolList.ItemsSource = _tools;
+        _tool = null;
+        _place = _autoPlace = null;
+        EditBanner.Visibility = Visibility.Collapsed;
+        PageTitle.Text = "New card";
+        PageSub.Text = "Picture, design, player and stats. The preview is the card exactly as FIFA 21 shows it; Add tests it and puts it on the server.";
+        AddButton.Content = "ADD, TEST AND DEPLOY";
+        PlayerInfo.Text = "The card uses this player's face, nation and stats.";
+        PlayerInfo.Foreground = Ui.Brush("SecondaryText");
+        Render();
+    }
+
+    private async Task SaveImageAsync()
+    {
+        if (_tool?.Cut == null || _place == null) { Ui.Error("Choose the picture first.", "Not ready yet"); return; }
+        if (!Ui.Confirm("Save the new picture?", $"{_editLabel} gets this picture on the server (the old one is kept as a backup). Every club that owns it sees it the next time FIFA 21 starts.", "Save and sync"))
+            return;
+        _busy = true;
+        AddButton.IsEnabled = false;
+        Progress.Visibility = LogBox.Visibility = Visibility.Visible;
+        Progress.Maximum = 2;
+        Progress.Value = 0;
+        LogBox.Clear();
+        StageText.Foreground = Ui.Brush("PrimaryText");
+        var spec = new JsonObject
+        {
+            ["card"] = _editCard, ["cut"] = _tool.Cut, ["place"] = new JsonArray(_place.Select(v => (JsonNode?)v).ToArray()), ["fade"] = _tool.Fade,
+        };
+        var result = await Backend.PipelineAsync("cardimage", spec, line => Dispatcher.Invoke(() =>
+        {
+            if (line.StartsWith("STAGE "))
+            {
+                var parts = line[6..].Split(' ', 2);
+                Progress.Value = int.Parse(parts[0].Split('/')[0]) - 0.5;
+                StageText.Text = parts[1] + "…";
+            }
+            LogBox.AppendText(line + Environment.NewLine);
+            LogBox.ScrollToEnd();
+        }));
+        var ok = result["ok"]?.GetValue<bool>() == true;
+        Progress.Value = ok ? 2 : Progress.Value;
+        StageText.Foreground = Ui.Brush(ok ? "SuccessBrush" : "DangerBrush");
+        StageText.Text = ok ? $"Saved: {_editLabel} has its new picture on the server." : "Not saved: " + result.S("error", "see the log");
+        AddButton.IsEnabled = true;
+        _busy = false;
+        if (ok)
+        {
+            Ui.Info($"{_editLabel} has its new picture on the server. Players see it the next time FIFA 21 starts.", "Picture saved");
+            EndEdit();
+        }
+        else Ui.Error(StageText.Text, "The picture was not saved");
+    }
+
     // ------------------------------------------------------------------ add, test, deploy
     private async void Add_Click(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
+        if (_editCard != null) { await SaveImageAsync(); return; }
         var missing = new List<string>();
         if (_tool?.Cut == null) missing.Add("choose the player's picture (1)");
         if (Design == null) missing.Add("choose a design (2)");

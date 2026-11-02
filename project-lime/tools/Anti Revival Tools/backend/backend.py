@@ -67,7 +67,7 @@ def handle(req):
         with RENDER_LOCK:
             head = None
             if req.get("cut"):
-                head_image, _ = cardkit.portrait(req["cut"], req["place"])
+                head_image, _ = cardkit.portrait(req["cut"], req["place"], req.get("fade", True))
                 head = new_file()
                 head_image.save(head)
             card = KIT.render(KIT.entry(req, faces), design, head)
@@ -79,6 +79,13 @@ def handle(req):
             if head:
                 head.unlink(missing_ok=True)
             return {"card": str(out), "width": card.width, "height": card.height, "headScale": scale}
+    if cmd == "cards":
+        return {"cards": cardkit.custom_cards(KIT)}
+    if cmd == "cardinfo":
+        return cardkit.card_info(KIT, req["card"])
+    if cmd == "cardthumb":
+        with RENDER_LOCK:
+            return {"thumb": str(cardkit.card_thumb(KIT, req["card"]))}
     if cmd == "designbox":
         from PIL import Image
         image = Image.open(req["image"]).convert("RGBA")
