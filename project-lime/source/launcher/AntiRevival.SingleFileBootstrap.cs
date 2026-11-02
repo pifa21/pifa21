@@ -12,7 +12,7 @@ using System.Windows.Media;
 namespace AntiRevival.Launcher;
 
 /// <summary>
-/// Prepares the runtime this launcher exe runs: the runtime bundled in this exe, extracted once into
+/// Prepares the runtime this launcher exe runs: the newest installed in place (<see cref="SelfUpdate"/>), or the runtime bundled in this exe, extracted once into
 /// components\&lt;payload SHA-256&gt; and verified file by file.
 /// </summary>
 internal static class SingleFileBootstrap
@@ -31,9 +31,24 @@ internal static class SingleFileBootstrap
         return RuntimeStore.ParseVersion(reader.ReadToEnd())?.Version;
     }
 
-    // No updater (owner, 2026-11-01): the launcher always runs the runtime bundled in this exe; a new version is a new exe.
-    public static Task<string> PrepareAsync(IProgress<string> progress, CancellationToken cancellationToken) =>
-        PrepareBundledAsync(progress, cancellationToken);
+    /// <summary>
+    /// The runtime to run: the newest one installed in place by <see cref="SelfUpdate"/> (active.json; owner, 2026-11-02:
+    /// the launcher updates itself, it is never reinstalled) when it is newer than the one bundled in this exe and this exe
+    /// can start it; otherwise the bundled runtime. Every file of an installed runtime was hashed when it was installed;
+    /// a start checks that each one is still there at its size.
+    /// </summary>
+    public static async Task<string> PrepareAsync(IProgress<string> progress, CancellationToken cancellationToken)
+    {
+        Version? bundled = BundledVersion();
+        if (RuntimeStore.ReadActive() is { } active && RuntimeStore.ReadVersion(active) is { } installed &&
+            installed.StubApi <= RuntimeStore.StubApi && (bundled is null || installed.Version > bundled))
+        {
+            progress.Report("Starting…");
+            if (await RuntimeStore.VerifyAsync(active, null, cancellationToken, hashFiles: false)) return active;
+            Log($"Installed update {installed.Version} in {active} is incomplete; using the bundled runtime.");
+        }
+        return await PrepareBundledAsync(progress, cancellationToken);
+    }
 
     public static void Log(string message)
     {

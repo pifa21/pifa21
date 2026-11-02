@@ -10,6 +10,9 @@ param(
     [Parameter(Mandatory)][string]$Version,
     [switch]$ReplaceExisting,
     [switch]$NoRestore,
+    # Also keep the runtime files and their manifest here: deploy/publish_launcher_update.py uploads them so launchers
+    # update in place (only changed files).
+    [string]$PayloadOut,
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'SEND TO PLAYERS')
 )
 
@@ -34,7 +37,6 @@ $resolvedOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathF
 $releaseName = 'Anti Revival Launcher.exe'
 # Must match RuntimeStore.StubApi in the launcher exe; raise both only when the exe/app-library contract changes.
 $stubApi = 1
-$backup = $null
 
 $parsedVersion = $null
 if (-not [Version]::TryParse($Version, [ref]$parsedVersion) -or $parsedVersion.Build -lt 0) { throw "Version must look like 3.0.1: $Version" }
@@ -46,15 +48,10 @@ foreach ($required in @('fifa20-online\anti_revival_fifa20.py','fifa20-online\lo
 if (-not (Test-Path -LiteralPath $projectFile -PathType Leaf)) { throw "Launcher project was not found: $projectFile" }
 if (Test-Path -LiteralPath $payloadFile) { throw "Refusing to overwrite an existing build payload: $payloadFile" }
 if (Test-Path -LiteralPath $resolvedOutput) {
-    if (-not $ReplaceExisting) { throw "Output already exists and was left untouched: $resolvedOutput. Use -ReplaceExisting to preserve it as a backup." }
-    # Previous releases are kept outside the project so they never mix with source or a new package.
-    $backupRoot = Join-Path (Split-Path $projectRoot -Parent) 'AntiRevival-release-backups'
-    New-Item -ItemType Directory -Path $backupRoot -Force | Out-Null
-    $backup = Join-Path $backupRoot ('release-' + (Get-Date -Format 'yyyyMMdd-HHmmss'))
-    # Copy, then empty the folder in place: Explorer or a terminal may hold the folder itself open.
-    Copy-Item -LiteralPath $resolvedOutput -Destination $backup -Recurse
+    if (-not $ReplaceExisting) { throw "Output already exists and was left untouched: $resolvedOutput. Use -ReplaceExisting to replace it." }
+    # One launcher (owner, 2026-11-02): the new build replaces the old one; no copies of old launchers are kept.
+    # Empty the folder in place: Explorer or a terminal may hold the folder itself open.
     Get-ChildItem -LiteralPath $resolvedOutput -Force | Remove-Item -Recurse -Force
-    Write-Host "Previous release preserved in $backup"
 }
 
 
@@ -124,6 +121,10 @@ try {
     })
     $manifestPath = Join-Path $payloadRoot 'payload-manifest.json'
     ConvertTo-Json -InputObject $manifest -Depth 4 | Set-Content -LiteralPath $manifestPath -Encoding UTF8
+    if ($PayloadOut) {
+        New-Item -ItemType Directory -Path $PayloadOut -Force | Out-Null
+        Copy-Item -Path (Join-Path $payloadRoot '*') -Destination $PayloadOut -Recurse -Force
+    }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     [IO.Compression.ZipFile]::CreateFromDirectory($payloadRoot, $payloadFile, [IO.Compression.CompressionLevel]::Optimal, $false)
@@ -162,10 +163,6 @@ try {
     Write-Host "Embedded runtime payload: $($files.Count) files, $([math]::Round($payloadSize / 1MB,1)) MB compressed."
 } catch {
     if (Test-Path -LiteralPath $resolvedOutput) { Get-ChildItem -LiteralPath $resolvedOutput -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue }
-    if ($backup -and (Test-Path -LiteralPath $backup)) {
-        Get-ChildItem -LiteralPath $backup -Force | Copy-Item -Destination $resolvedOutput -Recurse -Force
-        Write-Host "Publish failed; the previous release was restored to $resolvedOutput" -ForegroundColor Yellow
-    }
     throw
 } finally {
     if (Test-Path -LiteralPath $payloadFile) { Remove-Item -LiteralPath $payloadFile -Force }

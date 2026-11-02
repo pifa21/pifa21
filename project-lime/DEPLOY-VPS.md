@@ -7,7 +7,7 @@ to start a match without their own relay, and the VPS launcher edition only join
 | Part | Where |
 |---|---|
 | Source of truth | this folder, `github.com/kevthedev10/project-lime` (`main`); proposed to `github.com/not-lime/pifa21` as PR #10 (branch `feat/project-lime-platform`, never `main`) |
-| Player launcher | the one launcher, downloaded from the VPS: `http://20.217.82.57/launcher/` (`latest.json` + `Anti-Revival-Launcher.exe`; the launcher checks it at start and in Settings → Check for updates). Also GitHub release `v4.0.2` of `github.com/kevthedev10/project-lime` (private: owner only). FIFA 20 + FIFA 21, account + Play, Overview, Settings (Steam, game files), Diagnostics; every account (kevin, regeed, kxyn, Cesar, jake, Lime, or a typed name) |
+| Player launcher | ONE launcher, `source\SEND TO PLAYERS\Anti Revival Launcher.exe`, also at `http://20.217.82.57/launcher/Anti-Revival-Launcher.exe` and the GitHub release `launcher` (private repo: owner only). It updates itself in place at every start (only changed files). FIFA 20 + FIFA 21, account + Play, Overview, Settings, Diagnostics; every account |
 | VPS services | systemd: `ar21-server`, `ar21-redirector`, `ar20-server`, `ar-downloads`, `postgresql` (PostgreSQL 18) |
 | VPS secrets | `/etc/antirevival/fifa21.env`, `/etc/antirevival/fifa20.env` (root:antirevival, mode 640) — never in Git |
 
@@ -92,15 +92,21 @@ cd source
 $env:VpsFifa21Code = '<AR21 code of the VPS>'      # AR21:20.217.82.57:<gos2015 modulus>:<ULTIMATETEAM21_ACCOUNT_CLAIM_TOKEN>
 $env:VpsFifa20Code = '<AR20 account code of the VPS>'   # the accountCode printed by host-prepare on the VPS, with its port changed to 443
 $env:VpsFifa20QosPort = '31099'
-.\Publish-AntiRevival-Launcher.ps1 -Version 4.0.3 -OutputDirectory 'SEND TO PLAYERS\4.0.3'
+.\Publish-AntiRevival-Launcher.ps1 -Version 4.0.5 -OutputDirectory 'SEND TO PLAYERS' -PayloadOut $env:TEMPr-payload -ReplaceExisting
 ```
-The codes come from the VPS (they are not stored in Git).
+The codes come from the VPS (they are not stored in Git). Raise `-Version` by one for every update: it is only how
+launchers tell they are behind; players never see versions.
 
-**Release it to players:** copy the exe to the VPS and announce it; every launcher shows the update at its next start.
-```bash
-sudo install -m 644 -o antirevival "Anti Revival Launcher.exe" /opt/antirevival/downloads/launcher/Anti-Revival-Launcher.exe
-echo '{"version":"4.0.3","download":"http://20.217.82.57/launcher/Anti-Revival-Launcher.exe","notes":"What changed."}' | sudo tee /opt/antirevival/downloads/launcher/latest.json
+**One launcher, updated in place.** `SEND TO PLAYERS\Anti Revival Launcher.exe` is the only launcher; players keep
+theirs. Publish an update and every launcher installs it at its next start, downloading only the files that changed
+(`SelfUpdate.InstallRuntimeAsync`; files are checked by SHA-256 and kept on the VPS by their hash):
+```powershell
+py -3.14 deploy\publish_launcher_update.py --version 4.0.5 --payload $env:TEMP\ar-payload --exe 'source\SEND TO PLAYERS\Anti Revival Launcher.exe' --notes "What changed."
+gh release upload launcher 'source\SEND TO PLAYERS\Anti Revival Launcher.exe' --repo kevthedev10/project-lime --clobber
 ```
+The exe itself is replaced (and restarted) only when a build raises `RuntimeStore.StubApi`; launchers from before
+partial updates (4.0.3) take one whole-exe update first, 4.0.2 shows a Download notice once and the download then
+replaces it where it is.
 
 Tests: `dotnet test` in `source\launcher-tests`; `python -m unittest discover -s fifa20-tests` in `source`;
 FIFA 21 server: `dotnet test tests/Aurora21.UltimateTeam.Tests` in `source\fifa21-server-src`
