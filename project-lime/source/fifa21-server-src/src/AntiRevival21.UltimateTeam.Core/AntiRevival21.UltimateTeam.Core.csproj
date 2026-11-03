@@ -263,5 +263,6 @@
     <EmbeddedResource Include="../../database-setup/migrations/216-sqbt-442-sides.sql" LogicalName="DatabaseSetup/migrations/216-sqbt-442-sides.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/217-ai-listable-promos.sql" LogicalName="DatabaseSetup/migrations/217-ai-listable-promos.sql" />
     <EmbeddedResource Include="../../database-setup/migrations/218-card-16942210.sql" LogicalName="DatabaseSetup/migrations/218-card-16942210.sql" />
+    <EmbeddedResource Include="../../database-setup/migrations/219-card-33765080.sql" LogicalName="DatabaseSetup/migrations/219-card-33765080.sql" />
   </ItemGroup>
 </Project>

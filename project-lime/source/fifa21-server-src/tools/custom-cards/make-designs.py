@@ -149,9 +149,10 @@ LAYOUT = {
     "divider": (0.483, 0.668, 0.868), "lines": (0.292, 0.388), "foot_line": 0.891,
 }
 # Where FIFA draws the 220x256 head canvas on a card (make-portraits.py's in-game measurement, 1287x1800 card box).
-# Measured on the owner's in-game 94 Ansu Fati (2026-10-29): Windows' face box there vs on the tile gave a 1.28x larger canvas
-# than make-portraits.py's measurement, its left edge at the card's left and its top 6% down.
-HEAD_BOX = (-0.005, 0.059, 0.984)   # left, top, width (fractions of the card box)
+# Measured on the owner's in-game 95 Hegazi (2026-11-03, a portrait made by Anti Revival Tools): Windows' face box in game vs
+# in the tools' preview, both in this layout box (scaled by the stat rows, centred on the divider), gave 0.768x the canvas
+# of the earlier Ansu Fati measurement (2026-10-29: 1.28x, taken on an older, differently framed portrait), lower and right.
+HEAD_BOX = (0.1066, 0.1118, 0.7557)   # left, top, width (fractions of the card box)
 
 
 def font(size, weight="SemiBold Condensed"):

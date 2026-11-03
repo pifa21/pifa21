@@ -4,7 +4,7 @@ namespace Aurora21.UltimateTeam.Core.Data;
 
 internal static class RelationalCatalogMetadataMigration
 {
-    internal const int CurrentVersion = 218;
+    internal const int CurrentVersion = 219;
     private static readonly string[] Resources =
     [
         "001-catalog-metadata.sql",
@@ -225,6 +225,7 @@ internal static class RelationalCatalogMetadataMigration
         "216-sqbt-442-sides.sql",
         "217-ai-listable-promos.sql",
         "218-card-16942210.sql",
+        "219-card-33765080.sql",
     ];
 
     internal static async Task ApplyAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, CancellationToken token,
