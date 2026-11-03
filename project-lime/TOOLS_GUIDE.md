@@ -232,7 +232,7 @@ These run from a terminal in the project root (`py -3.14 …`); the app uses the
 | `deploy/deploy_fifa21.py` | Deploys the FIFA 21 server and card data to the VPS: build, backup, upload, restart, verify. `--status`, `--backup`, `--skip-build` (data only), `--content` (design art), `--heads p<id>` / `all`, `--card <id>` (verify a card). |
 | `deploy/publish_launcher_update.py` | Uploads a built launcher update (only new files) and its version file, last. |
 | `deploy/linux/antirevival-accounts.py` | On the VPS as `sudo antirevival-accounts`: `list`, `launches`, `cards`, `rename21` / `delete21`, `rename20` / `delete20` / `restore20`, `launcher-add` / `launcher-remove`. Every change backs up first. |
-| `deploy/linux/backup-databases.sh` | The VPS backup (`antirevival-backup`) of both databases. |
+| `deploy/linux/backup-databases.sh` | The nightly backup of both databases into `/var/backups/antirevival` (kept 14 days); also run before every change as `antirevival-backup`. |
 | `deploy/linux/install-*.sh`, `vps-port-map.sh` | One-time VPS setup: services, the launcher download server, the port mapping to the open Azure ports. |
 | `source/fifa21-server-src/database-setup/custom-cards/add_card.py` | Adds one custom card (data, rules, portrait, migration); `--remove <id>` undoes the newest. The Cards page uses it. |
 | `…/custom-cards/add_design.py` | Adds one card design; `--remove <rarity>` undoes the newest. The Card designs page uses it. |
