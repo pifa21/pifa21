@@ -33,6 +33,10 @@
           </StackPanel>
           <Button x:Name="ChooseButton" Style="{StaticResource ActionButtonStyle}" Height="42" Content="CHOOSE PICTURE…" Click="Choose_Click" />
           <TextBlock x:Name="PictureText" Text="PNG, JPG or WebP. You can also drop a picture here." Style="{StaticResource BodyTextStyle}" Margin="0,8,0,12" />
+          <CheckBox x:Name="IconCheck" Margin="0,0,0,12" Checked="Icon_Changed" Unchecked="Icon_Changed"
+                    ToolTip="As the green Icon cards: the kit's crest, sponsor and maker's logos removed, the picture in FIFA's warm, darker Icon tone">
+            <TextBlock Text="Icon look: darker, no logos (like the green Icon cards)" TextWrapping="Wrap" />
+          </CheckBox>
           <TextBlock Text="BACKGROUND REMOVAL · PICK THE BEST RESULT" Style="{StaticResource FieldLabelStyle}" />
         </StackPanel>
         <ListBox x:Name="ToolList" Style="{StaticResource TileListStyle}" SelectionChanged="Tool_Changed">

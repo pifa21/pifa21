@@ -138,6 +138,14 @@ sees it at the next FIFA 21 start. **Disable / Enable**: rules `customCards.disa
 stay; the Admin Panel can still give it). **Delete**: only a card added here that never reached the server (a card on the
 server stays in the catalogue so no club loses a player).
 
+**Icon look** (Cards and Edit image): the green Icon cards' picture treatment (`tools/custom-cards/icon_look.py`, shared with
+`make-design-portraits.py`): crest, sponsor and maker's logos removed from the kit below the chin, FIFA's warm darker tone.
+
+**Game tools** (same app, FIFA 21): the tools of Project-21-V2 (`tools/fifa21-game-tools`, listed in its `tools.json`): card
+art PNG to DDS (PromoFit v4 without texconv), DDS to PNG previews, DXT encoder self-test, currency artwork, FIFA 21 UI art
+export, database miner, client mod (captions, currency text and art), client mod package, promo groups migration, portrait
+repair. The FMT tools use `D:\Tools\FrostbiteModdingTool`; none starts the game.
+
 **Accounts / Launcher activity** (same app): every account of both games from every device with its last session, rename
 (the club moves with it), delete (detached, restorable), new accounts for every launcher; when launchers were opened and by
 which account. Server side: `/usr/local/sbin/antirevival-accounts` (`deploy/linux/antirevival-accounts.py`; it backs up

@@ -30,7 +30,7 @@ EA_DESIGNS = [p / "cards" / "hd" for p in PANEL_ASSETS]
 VENV = ROOT / "_build-tools" / "portrait-venv" / "Scripts" / "python.exe"
 FACE_BOX = DESIGN_TOOLS / "face-box.ps1"
 CACHE = Path(os.environ.get("LOCALAPPDATA", tempfile.gettempdir())) / "AntiRevival" / "tools-cache"
-sys.path[:0] = [str(CUSTOM_CARDS), str(PORTRAIT_KIT)]
+sys.path[:0] = [str(CUSTOM_CARDS), str(PORTRAIT_KIT), str(DESIGN_TOOLS)]
 import make_promo_portrait as kit  # noqa: E402
 
 CANVAS_W, CANVAS_H = 880, 1024                            # the promo-portrait template: four times FIFA's 220 x 256
@@ -342,10 +342,8 @@ def cut_out(photo, model, out):
         raise OSError((result.stderr.strip().splitlines() or ["background removal failed"])[-1])
 
 
-def auto_place(cut):
-    """Scale and position on the 880 x 1024 template: the face is FACE_W wide, its top at FACE_TOP and its centre at FACE_CX,
-    exactly as every custom card (the Błaszczykowski framing). Without a face: the figure fills the height, centred."""
-    image = Image.open(cut).convert("RGBA")
+def face_box(image):
+    """Windows' face detector (face-box.ps1) on a cut-out over white: (x, y, w, h) in the image's pixels, or None."""
     probe = Path(tempfile.mkdtemp(prefix="ar-face-")) / "face.png"
     white = Image.new("RGBA", image.size, (255, 255, 255, 255))
     white.alpha_composite(image)
@@ -354,7 +352,17 @@ def auto_place(cut):
     out = run_hidden(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(FACE_BOX), str(probe)]).stdout.strip()
     shutil.rmtree(probe.parent, ignore_errors=True)
     if "\t" in out and out.split("\t", 1)[1].strip():
-        x, y, w, h = (float(v) / k for v in out.split("\t", 1)[1].split()[:4])
+        return tuple(float(v) / k for v in out.split("\t", 1)[1].split()[:4])
+    return None
+
+
+def auto_place(cut):
+    """Scale and position on the 880 x 1024 template: the face is FACE_W wide, its top at FACE_TOP and its centre at FACE_CX,
+    exactly as every custom card (the Błaszczykowski framing). Without a face: the figure fills the height, centred."""
+    image = Image.open(cut).convert("RGBA")
+    face = face_box(image)
+    if face:
+        x, y, w, h = face
         s = FACE_W / w
         # The cut-out starts at the top of the hair: keep it inside the card like Błaszczykowski's (HAIR_TOP); a face framed
         # that would cut the head is made smaller around the chin instead.
@@ -365,6 +373,25 @@ def auto_place(cut):
         return [s, HEAD_CX - (x + w / 2) * s, FACE_TOP - y * s], True
     s = CANVAS_H * 1.05 / image.height
     return [s, (CANVAS_W - image.width * s) / 2, 8], False
+
+
+def icon_look(cut, out):
+    """The green Icon cards' look (tools/custom-cards/icon_look.py, as make-design-portraits.py makes the AR Icons): below
+    the chin the kit loses its crest, sponsor and maker's logos (stripes and folds stay), and the picture turns FIFA's warm,
+    darker Icon monochrome. The face sets where the chin is; without a face only the colour changes."""
+    import icon_look as look
+    image = Image.open(cut).convert("RGBA")
+    rgb = np.asarray(image.convert("RGB"))
+    alpha = np.asarray(image.getchannel("A")).astype(float)
+    face = face_box(image)
+    if face:
+        x, y, w, h = face
+        top, chin = y - h / 3, y + h
+        rgb = look.plain_kit(rgb, alpha, chin, chin - top, x + w / 2, 0.3, median=True)
+    styled = Image.fromarray(rgb).convert("RGBA")
+    styled.putalpha(image.getchannel("A"))
+    look.sepia(styled).save(out)
+    return face is not None
 
 
 def portrait(cut, place, fade=True):

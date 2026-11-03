@@ -1,0 +1,436 @@
+{
+  "_comment": "FIFA 21 game tools shown in Anti Revival Tools (FIFA 21 > Game tools), from Project-21-V2's tools folder. command: arguments; {root} is the project, {here} this folder, {fmt} the Frostbite Modding Tool checkout, {game} the FIFA 21 folder, {python} Python 3.14, other {names} are inputs. A nested list is left out when one of its inputs is empty or a check box is off. output: 'json' shows the last JSON line's preview image.",
+  "tools": [
+    {
+      "id": "card-art",
+      "name": "Card art (PNG to DDS)",
+      "icon": "",
+      "description": "A transparent PNG fitted into FIFA 21's promo-safe box and written as a DDS (DXT5, one mip) plus a preview: PromoFit v4 without texconv. 180x180 is the v4 size; 220x256 is the shape of today's custom portraits.",
+      "inputs": [
+        {
+          "key": "png",
+          "label": "Transparent PNG",
+          "type": "file",
+          "filter": "PNG|*.png"
+        },
+        {
+          "key": "id",
+          "label": "Custom card resource id (optional: names the file p<id>.dds)",
+          "type": "text"
+        },
+        {
+          "key": "size",
+          "label": "Size",
+          "type": "choice",
+          "options": [
+            "180x180",
+            "220x256"
+          ],
+          "default": "180x180"
+        },
+        {
+          "key": "scale",
+          "label": "Scale % (50-130)",
+          "type": "text",
+          "default": "100"
+        },
+        {
+          "key": "x",
+          "label": "X offset (-90..90)",
+          "type": "text",
+          "default": "2"
+        },
+        {
+          "key": "y",
+          "label": "Y offset (-90..90)",
+          "type": "text",
+          "default": "-10"
+        },
+        {
+          "key": "out",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\card-art"
+        }
+      ],
+      "command": [
+        "{python}",
+        "{here}\\card-art-dds\\png_to_dds.py",
+        "{png}",
+        [
+          "--id",
+          "{id}"
+        ],
+        "--size",
+        "{size}",
+        "--scale",
+        "{scale}",
+        "--x",
+        "{x}",
+        "--y",
+        "{y}",
+        "--out",
+        "{out}"
+      ],
+      "output": "json"
+    },
+    {
+      "id": "dds-previews",
+      "name": "DDS to PNG previews",
+      "icon": "",
+      "description": "A lossless PNG beside every p*.dds portrait in a folder (what FIFA gets, decoded). The default folder is this project's custom portraits.",
+      "inputs": [
+        {
+          "key": "folder",
+          "label": "Folder of p*.dds files",
+          "type": "folder",
+          "default": "{root}\\source\\fifa21-online\\runtime-source\\ultimateteam21\\custom-playerheads"
+        }
+      ],
+      "command": [
+        "{python}",
+        "{here}\\export-pro-head-previews.py",
+        "{folder}"
+      ]
+    },
+    {
+      "id": "currency-test",
+      "name": "DXT encoder self-test",
+      "icon": "",
+      "description": "Checks the project's DXT3/DXT5 encoder (bcn.py, used for every portrait and card art) against Pillow's independent decoder: alpha, block padding, transparent colour isolation.",
+      "inputs": [],
+      "command": [
+        "{python}",
+        "{here}\\fifa21-currency-art\\test_bcn.py"
+      ]
+    },
+    {
+      "id": "currency-art",
+      "name": "Currency artwork",
+      "icon": "",
+      "description": "Adapts the token artwork (SVG or PNG) to FIFA 21's native currency textures (12 textures in 11 assets), DXT encoded, with a report. Needs the native textures exported from the game (FIFA 21 UI art export).",
+      "inputs": [
+        {
+          "key": "native",
+          "label": "Native textures folder",
+          "type": "folder"
+        },
+        {
+          "key": "single",
+          "label": "Single-diamond artwork (SVG/PNG)",
+          "type": "file",
+          "filter": "Artwork|*.svg;*.png"
+        },
+        {
+          "key": "wide",
+          "label": "Wide (three-diamond) artwork (SVG/PNG)",
+          "type": "file",
+          "filter": "Artwork|*.svg;*.png"
+        },
+        {
+          "key": "compact",
+          "label": "Compact artwork for small icons (optional)",
+          "type": "file",
+          "filter": "Artwork|*.svg;*.png"
+        },
+        {
+          "key": "output",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\currency-art"
+        }
+      ],
+      "command": [
+        "{python}",
+        "{here}\\fifa21-currency-art\\prepare.py",
+        "--native",
+        "{native}",
+        "--single",
+        "{single}",
+        "--wide",
+        "{wide}",
+        [
+          "--compact",
+          "{compact}"
+        ],
+        "--output",
+        "{output}",
+        "--report",
+        "{output}\\report.json"
+      ]
+    },
+    {
+      "id": "ui-art",
+      "name": "FIFA 21 UI art export",
+      "icon": "",
+      "description": "Read-only export of the installed game's FUT and shared UI bitmaps into editable PNGs, a searchable index.html and CSV/JSON indexes. Uses the Frostbite Modding Tool's existing asset cache; never launches or changes the game. Limit 0 exports everything (long).",
+      "needs": [
+        "{fmt}\\FrostbiteModdingUI\\bin\\Debug\\net7.0-windows",
+        "{game}\\FIFA21.exe"
+      ],
+      "inputs": [
+        {
+          "key": "game",
+          "label": "FIFA 21 folder",
+          "type": "folder",
+          "default": "{game}"
+        },
+        {
+          "key": "fmt",
+          "label": "Frostbite Modding Tool checkout",
+          "type": "folder",
+          "default": "{fmt}"
+        },
+        {
+          "key": "inventory",
+          "label": "Legacy asset inventory (legacy-index.json)",
+          "type": "file",
+          "filter": "JSON|*.json"
+        },
+        {
+          "key": "output",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\ui-art"
+        },
+        {
+          "key": "limit",
+          "label": "Limit (0 = all)",
+          "type": "text",
+          "default": "25"
+        }
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{here}\\fifa21-ui-art\\Export-Fifa21UiArt.ps1",
+        "-GameRoot",
+        "{game}",
+        "-FmtRoot",
+        "{fmt}",
+        "-InventoryPath",
+        "{inventory}",
+        "-OutputRoot",
+        "{output}",
+        "-Python",
+        "{python}",
+        "-Limit",
+        "{limit}"
+      ]
+    },
+    {
+      "id": "data-miner",
+      "name": "FIFA 21 database miner",
+      "icon": "",
+      "description": "Extracts FIFA 21's shipped databases and exports every table as JSON (the source of the player catalogue). Builds against the Frostbite Modding Tool; read-only on the game. The first run builds FMT's asset cache and takes several minutes.",
+      "needs": [
+        "{fmt}\\FrostbiteModdingUI\\bin\\Debug\\net7.0-windows\\FrostySdk.dll",
+        "{game}\\FIFA21.exe"
+      ],
+      "inputs": [
+        {
+          "key": "game",
+          "label": "FIFA 21 folder",
+          "type": "folder",
+          "default": "{game}"
+        },
+        {
+          "key": "fmt",
+          "label": "Frostbite Modding Tool checkout",
+          "type": "folder",
+          "default": "{fmt}"
+        },
+        {
+          "key": "input",
+          "label": "Already extracted databases folder (optional; FMT cannot yet read them from the game itself)",
+          "type": "folder"
+        },
+        {
+          "key": "output",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\mined"
+        }
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{here}\\fifa21-data-miner\\Run-DataMiner.ps1",
+        "-FmtRoot",
+        "{fmt}",
+        "-GameRoot",
+        "{game}",
+        [
+          "-InputDir",
+          "{input}"
+        ],
+        "-Output",
+        "{output}"
+      ]
+    },
+    {
+      "id": "client-mod",
+      "name": "Client mod (captions, currency text and art)",
+      "icon": "",
+      "description": "Generates the one .fbmod with the Top 25 captions, the currency text in 21 languages and the currency artwork, checking every database field round trip. Compile builds and verifies the ModData (copies about 40 GB). FIFA 21 must be closed. The profile pins the game build it was reviewed on and refuses others.",
+      "needs": [
+        "{fmt}\\Libraries\\FrostySdk\\FrostySdk.csproj",
+        "{game}\\FIFA21.exe"
+      ],
+      "inputs": [
+        {
+          "key": "game",
+          "label": "FIFA 21 folder",
+          "type": "folder",
+          "default": "{game}"
+        },
+        {
+          "key": "fmt",
+          "label": "Frostbite Modding Tool checkout",
+          "type": "folder",
+          "default": "{fmt}"
+        },
+        {
+          "key": "profile",
+          "label": "Client mod profile (leaderboard-client-profile.json)",
+          "type": "file",
+          "filter": "JSON|*.json",
+          "default": "{root}\\..\\pifa21\\ultimateteam\\leaderboard-client-profile.json"
+        },
+        {
+          "key": "output",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\client-mod"
+        },
+        {
+          "key": "compile",
+          "label": "Compile and verify the ModData (about 40 GB)",
+          "type": "check"
+        }
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{here}\\fifa21-leaderboard-ui\\Run-ClientModTool.ps1",
+        "-FmtRoot",
+        "{fmt}",
+        "-GameRoot",
+        "{game}",
+        "-Profile",
+        "{profile}",
+        "-Output",
+        "{output}",
+        [
+          "-Compile",
+          "{compile}"
+        ]
+      ]
+    },
+    {
+      "id": "client-mod-package",
+      "name": "Client mod package (check / prepare)",
+      "icon": "",
+      "description": "The launcher hand-off package for the client mod: Validate only checks the package (ZIP dependency, localisation, currency art, FMT warning fixes) without touching game data; otherwise it prepares the mod for FIFA21.exe. Needs the extracted hand-off package (with its compiled tool) in the package folder.",
+      "inputs": [
+        {
+          "key": "package",
+          "label": "Extracted hand-off package folder",
+          "type": "folder",
+          "default": "{here}\\launcher-mod-handoff"
+        },
+        {
+          "key": "exe",
+          "label": "FIFA21.exe",
+          "type": "file",
+          "filter": "FIFA21.exe|FIFA21.exe",
+          "default": "{game}\\FIFA21.exe"
+        },
+        {
+          "key": "validate",
+          "label": "Validate only (no game data touched)",
+          "type": "check",
+          "default": "true"
+        }
+      ],
+      "command": [
+        "powershell",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        "{package}\\Prepare-ClientMods.ps1",
+        "-GamePath",
+        "{exe}",
+        [
+          "-ValidateOnly",
+          "{validate}"
+        ]
+      ]
+    },
+    {
+      "id": "promo-groups",
+      "name": "Promo groups migration",
+      "icon": "",
+      "description": "Writes the promo-groups migration (076) from the historical group CSV and the maintainer's assignments for its missing cards. Deterministic: the same CSVs give the same file. Writes to the output file only.",
+      "inputs": [
+        {
+          "key": "out",
+          "label": "Output file",
+          "type": "text",
+          "default": "{cache}\\076-promo-groups.sql"
+        }
+      ],
+      "command": [
+        "node",
+        "{here}\\generate-promo-groups-migration.mjs",
+        "{out}"
+      ]
+    },
+    {
+      "id": "repair-portrait",
+      "name": "Repair a portrait from its photo",
+      "icon": "",
+      "description": "Re-frames a bundled portrait from its original photo, keeping the registered head alpha and extending only the lower body from the photo (as Dost's portrait was repaired). Output is a candidate to inspect before installing.",
+      "inputs": [
+        {
+          "key": "photo",
+          "label": "Original photo",
+          "type": "file",
+          "filter": "Pictures|*.png;*.jpg;*.jpeg;*.webp"
+        },
+        {
+          "key": "baseline",
+          "label": "Original portrait (p<id>.dds)",
+          "type": "file",
+          "filter": "DDS|*.dds"
+        },
+        {
+          "key": "output",
+          "label": "Output folder",
+          "type": "folder",
+          "default": "{cache}\\repaired"
+        }
+      ],
+      "command": [
+        "{python}",
+        "{here}\\repair-dost-portrait.py",
+        "--photo",
+        "{photo}",
+        "--baseline",
+        "{baseline}",
+        "--output",
+        "{output}"
+      ]
+    }
+  ]
+}

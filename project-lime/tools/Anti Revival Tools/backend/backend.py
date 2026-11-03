@@ -81,6 +81,10 @@ def handle(req):
             return {"card": str(out), "width": card.width, "height": card.height, "headScale": scale}
     if cmd == "cards":
         return {"cards": cardkit.custom_cards(KIT)}
+    if cmd == "iconlook":
+        out = new_file()
+        logos = cardkit.icon_look(req["cut"], out)
+        return {"cut": str(out), "logos": logos}
     if cmd == "cardinfo":
         return cardkit.card_info(KIT, req["card"])
     if cmd == "cardthumb":

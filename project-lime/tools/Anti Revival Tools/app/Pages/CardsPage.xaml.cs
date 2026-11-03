@@ -27,7 +27,8 @@ public sealed class ToolResult : INotifyPropertyChanged
     public string Model { get; init; } = "";
     public string Label { get; init; } = "";
     public string Note { get; init; } = "";
-    public bool Fade { get; init; } = true;   // false: a card's installed portrait (its fades are already in it)
+    public bool Fade { get; init; } = true;
+    public string? IconCut { get; set; }     // the same cut-out with the Icon look (made when the option is on)   // false: a card's installed portrait (its fades are already in it)
     public string? Cut { get; set; }
     public double[]? Place { get; set; }
     public bool Face { get; set; }
@@ -175,7 +176,8 @@ public partial class CardsPage : UserControl
                 tool.Cut = r.S("cut");
                 tool.Place = r["place"]!.AsArray().Select(v => v!.GetValue<double>()).ToArray();
                 tool.Face = r["face"]!.GetValue<bool>();
-                tool.CutImage = Ui.Load(tool.Cut);
+                if (IconCheck.IsChecked == true) await EnsureIconAsync(tool);
+                tool.CutImage = Ui.Load(Cut(tool));
                 tool.Status = $"{(tool.Face ? "Face found, framed" : "No face found: place by hand")} · {r["seconds"]} s";
                 tool.StatusBrush = Ui.Brush(tool.Face ? "SuccessBrush" : "WarningBrush");
                 if (ToolList.SelectedItem == null) ToolList.SelectedItem = tool;
@@ -201,6 +203,26 @@ public partial class CardsPage : UserControl
             return pixels.Where((_, i) => i % 4 == 3).Count(a => a < 128) > image.PixelWidth / 2;
         }
         catch (Exception) { return false; }
+    }
+
+    // ------------------------------------------------------------------ Icon look
+    /// <summary>The picture a tool gives the card: its cut-out, or that cut-out with the Icon look when the option is on.</summary>
+    private string? Cut(ToolResult? tool) => tool == null ? null : IconCheck.IsChecked == true && tool.IconCut != null ? tool.IconCut : tool.Cut;
+
+    private async Task EnsureIconAsync(ToolResult tool)
+    {
+        if (tool.Cut == null || tool.IconCut != null) return;
+        try { tool.IconCut = (await Backend.Instance.CallAsync("iconlook", new JsonObject { ["cut"] = tool.Cut })).S("cut"); }
+        catch (Exception error) { tool.Status = "Icon look failed: " + error.Message; tool.StatusBrush = Ui.Brush("DangerBrush"); }
+    }
+
+    private async void Icon_Changed(object sender, RoutedEventArgs e)
+    {
+        if (IconCheck.IsChecked == true)
+            foreach (var tool in _tools.Where(t => t.Cut != null).OrderBy(t => t != _tool)) await EnsureIconAsync(tool);
+        foreach (var tool in _tools.Where(t => t.Cut != null)) tool.CutImage = Ui.Load(Cut(tool));
+        Render();
+        RenderTools();
     }
 
     private void Tool_Changed(object sender, SelectionChangedEventArgs e)
@@ -398,7 +420,7 @@ public partial class CardsPage : UserControl
             do
             {
                 _dirty = false;
-                var r = await Backend.Instance.CallAsync("render", CardRequest(_tool?.Cut, _place));
+                var r = await Backend.Instance.CallAsync("render", CardRequest(Cut(_tool), _place));
                 var old = _lastCard;
                 _lastCard = r.S("card");
                 CardImage.Source = Ui.Load(_lastCard);
@@ -452,7 +474,7 @@ public partial class CardsPage : UserControl
     {
         try
         {
-            var request = CardRequest(tool.Cut, tool.Place);
+            var request = CardRequest(Cut(tool), tool.Place);
             request["fade"] = tool.Fade;
             var r = await Backend.Instance.CallAsync("render", request);
             tool.CardImage = Ui.Load(r.S("card"));
@@ -584,7 +606,8 @@ public partial class CardsPage : UserControl
                 Model = "current", Label = "Current picture", Note = "The picture the card has now", Fade = false,
                 Cut = info["current"]?.ToString(), Place = [4, 0, 0], Face = true, Status = "Installed now", StatusBrush = Ui.Brush("SuccessBrush"),
             };
-            current.CutImage = Ui.Load(current.Cut);
+            if (IconCheck.IsChecked == true) await EnsureIconAsync(current);
+            current.CutImage = Ui.Load(Cut(current));
             _tools = [current, .. tools];
             ToolList.ItemsSource = _tools;
             PictureText.Text = "Current picture (or choose a new one)";
@@ -630,7 +653,7 @@ public partial class CardsPage : UserControl
         StageText.Foreground = Ui.Brush("PrimaryText");
         var spec = new JsonObject
         {
-            ["card"] = _editCard, ["cut"] = _tool.Cut, ["place"] = new JsonArray(_place.Select(v => (JsonNode?)v).ToArray()), ["fade"] = _tool.Fade,
+            ["card"] = _editCard, ["cut"] = Cut(_tool), ["place"] = new JsonArray(_place.Select(v => (JsonNode?)v).ToArray()), ["fade"] = _tool.Fade,
         };
         var result = await Backend.PipelineAsync("cardimage", spec, line => Dispatcher.Invoke(() =>
         {
@@ -686,7 +709,7 @@ public partial class CardsPage : UserControl
         LogBox.Clear();
         StageText.Foreground = Ui.Brush("PrimaryText");
         StageText.Text = "Starting…";
-        var spec = CardRequest(_tool!.Cut, _place);
+        var spec = CardRequest(Cut(_tool), _place);
         spec["league"] = _club?["league"]?.DeepClone();
         spec["inPick"] = PickCheck.IsChecked == true;
         spec["deploy"] = deploy;

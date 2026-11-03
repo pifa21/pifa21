@@ -1,0 +1,57 @@
+<UserControl x:Class="AntiRevival.Tools.Pages.GameToolsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="{DynamicResource PrimaryText}">
+  <!-- FIFA 21 game tools (tools/fifa21-game-tools/tools.json, from Project-21-V2's tools): pick one, fill its fields, run. -->
+  <Grid>
+    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.ColumnDefinitions><ColumnDefinition Width="300" /><ColumnDefinition Width="14" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+    <StackPanel Grid.ColumnSpan="3">
+      <TextBlock Text="Game tools" Style="{StaticResource PageTitleStyle}" />
+      <TextBlock Text="FIFA 21 asset and data tools: card art to DDS, portrait previews, currency artwork, UI art export, database miner, client mod. None of them starts the game."
+                 Style="{StaticResource PageSubtitleStyle}" />
+    </StackPanel>
+
+    <Border Grid.Row="1" Style="{StaticResource CardBorderStyle}" Padding="8">
+      <ListBox x:Name="ToolList" Background="Transparent" BorderThickness="0" SelectionChanged="Tool_Selected"
+               ItemContainerStyle="{StaticResource SuggestItemStyle}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.ItemTemplate>
+          <DataTemplate>
+            <Grid Margin="0,4">
+              <Grid.ColumnDefinitions><ColumnDefinition Width="30" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+              <TextBlock Text="{Binding Icon}" FontFamily="Segoe MDL2 Assets" FontSize="16" VerticalAlignment="Center" Foreground="{DynamicResource AccentText}" />
+              <StackPanel Grid.Column="1">
+                <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Ready}" FontSize="10.5" Foreground="{Binding ReadyBrush}" />
+              </StackPanel>
+            </Grid>
+          </DataTemplate>
+        </ListBox.ItemTemplate>
+      </ListBox>
+    </Border>
+
+    <Border Grid.Row="1" Grid.Column="2" Style="{StaticResource CardBorderStyle}" Padding="0">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="20,16,16,16">
+          <StackPanel>
+            <TextBlock x:Name="ToolTitle" FontSize="17" FontWeight="Bold" />
+            <TextBlock x:Name="ToolDescription" Style="{StaticResource BodyTextStyle}" Margin="0,6,0,12" />
+            <StackPanel x:Name="Needs" Margin="0,0,0,10" />
+            <StackPanel x:Name="Fields" />
+            <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+              <Button x:Name="RunButton" Style="{StaticResource ActionButtonStyle}" Height="44" Width="180" Content="RUN" Click="Run_Click" />
+              <Button x:Name="OpenButton" Style="{StaticResource SettingsButtonStyle}" Height="44" Margin="10,0,0,0" Content="Open output folder" Click="Open_Click" />
+            </StackPanel>
+            <TextBlock x:Name="StatusText" FontSize="12" FontWeight="SemiBold" Margin="0,10,0,0" TextWrapping="Wrap" />
+            <TextBox x:Name="LogBox" Style="{StaticResource LogBoxStyle}" Height="260" Margin="0,10,0,0" />
+          </StackPanel>
+        </ScrollViewer>
+        <Border x:Name="PreviewPanel" Grid.Column="1" Width="250" Margin="0,16,16,16" Visibility="Collapsed" CornerRadius="10" Background="{x:Static local:Ui.Checker}"
+                xmlns:local="clr-namespace:AntiRevival.Tools">
+          <Image x:Name="PreviewImage" Stretch="Uniform" Margin="10" VerticalAlignment="Top" RenderOptions.BitmapScalingMode="NearestNeighbor" />
+        </Border>
+      </Grid>
+    </Border>
+  </Grid>
+</UserControl>

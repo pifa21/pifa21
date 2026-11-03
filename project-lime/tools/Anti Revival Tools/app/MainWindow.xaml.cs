@@ -17,6 +17,7 @@ public partial class MainWindow : Window
         new("21-cards", "Cards", "", () => new CardsPage()),
         new("21-custom", "Custom Cards", "", () => new CustomCardsPage()),
         new("21-designs", "Card designs", "", () => new DesignsPage()),
+        new("21-gametools", "Game tools", "", () => new GameToolsPage()),
         new("21-accounts", "Accounts", "", () => new AccountsPage("21")),
         new("21-server", "Server", "", () => new ServerPage("21")),
         new("21-panel", "Admin Panel", "", () => new PanelPage("21")),
