@@ -32,6 +32,9 @@ public static partial class PeerAccounts
     public static bool TokenMatches(string? token) =>
         _token is not null && token is not null && CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), _token);
 
+    /// <summary>Whether a text is a valid account name (the claim's rule: 3-16 letters, digits, '_', '.' or '-').</summary>
+    public static bool IsAccountName(string? name) => name is not null && AccountName().IsMatch(name);
+
     /// <summary>The account identity claimed for this peer address, or null (the address then is its own player).</summary>
     public static PlayerIdentity? IdentityFor(string address) =>
         Claims.TryGetValue(address, out var account) ? IdentityOf(account) : null;

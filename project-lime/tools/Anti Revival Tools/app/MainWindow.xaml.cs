@@ -30,6 +30,8 @@ public partial class MainWindow : Window
     ];
     private static readonly NavItem[] General =
     [
+        new("tournaments", "Tournaments", "", () => new TournamentsPage()),
+        new("discord", "Discord & players", "", () => new DiscordPage()),
         new("activity", "Launcher activity", "", () => new ActivityPage()),
         new("signin", "Admin sign-in", "", () => new SignInPage()),
         new("launcher", "Launcher updates", "", () => new LauncherPage()),

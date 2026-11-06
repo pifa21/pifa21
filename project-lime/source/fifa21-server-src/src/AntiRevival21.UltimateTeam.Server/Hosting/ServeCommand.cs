@@ -395,11 +395,12 @@ public static class ServeCommand
         var gameSpeed = new OnlineGameSpeed(BlazeSettings.Load().Online.GameSpeed);
         var timeOfDay = new OnlineTimeOfDay(BlazeSettings.Load().Online.TimeOfDay);
         var pregameDeparture = new PregameDeparture(game.Config.Switches.PregameDepartureMode);
-        var launcherFriends = new LauncherFriends();
+        var launcherFriends = LauncherFriends.Shared;
         await SeedLeaverCooldownAsync(game, matchmakingLog);
         var matchmaking = new RivalsMatchmaking(new MatchmakingRegistry(relay, matchmakingLog, compatible: (first, second) => game.MathGroups.Compatible(first, second) && game.DesyncQuarantine.Compatible(first, second),
             pairing: () => game.MatchGate.Open, friends: launcherFriends.Mutual, friendsOf: launcherFriends.Of,
-            online: player => presence?.IsOnline(player) ?? false, barredUntil: player => game.LeaverCooldown.Until(player, game.NowSeconds)) { TimeOfDay = timeOfDay },
+            online: player => presence?.IsOnline(player) ?? false, barredUntil: player => game.LeaverCooldown.Until(player, game.NowSeconds),
+            playWith: launcherFriends.PlayWithAllows) { TimeOfDay = timeOfDay },
             new MatchmakingPayloads(BlazeSettings.Load(), () => game.NowSeconds, gameSpeed: gameSpeed, pregameDeparture: pregameDeparture),
             relay, game.Config.Switches, capture, matchmakingLog);
         players.MatchRoster = new MatchmakingRoster(matchmaking.Registry);

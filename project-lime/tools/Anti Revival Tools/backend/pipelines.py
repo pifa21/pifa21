@@ -261,12 +261,13 @@ def publish(spec):
         stream(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SOURCE / "Publish-AntiRevival-Launcher.ps1"),
                 "-Version", version, "-OutputDirectory", str(SOURCE / "SEND TO PLAYERS"), "-PayloadOut", str(payload), "-ReplaceExisting"],
                cwd=SOURCE, env=env)
-        exe = SOURCE / "SEND TO PLAYERS" / "Anti Revival Launcher.exe"
+        exe = SOURCE / "SEND TO PLAYERS" / "Anti Grind Launcher.exe"
         stage(2, 3, "Publishing the changed files")
+        # The exe goes to the GitHub release first and the VPS downloads it from there (much faster than uploading it to
+        # the VPS directly); that upload is also the GitHub download, so stage 3 only confirms it.
         stream([sys.executable, str(ROOT / "deploy" / "publish_launcher_update.py"), "--version", version, "--payload", str(payload),
-                "--exe", str(exe), "--notes", spec.get("notes") or "Improvements."])
-        stage(3, 3, "Updating the download on GitHub")
-        stream(["gh", "release", "upload", "launcher", str(exe), "--repo", "kevthedev10/project-lime", "--clobber"])
+                "--exe", str(exe), "--notes", spec.get("notes") or "Improvements.", "--exe-via-github"])
+        stage(3, 3, "The download on GitHub is updated")
     finally:
         shutil.rmtree(payload, ignore_errors=True)
     return {"ok": True, "version": version}

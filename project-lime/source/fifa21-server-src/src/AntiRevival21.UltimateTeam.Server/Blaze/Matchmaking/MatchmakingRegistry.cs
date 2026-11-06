@@ -209,6 +209,7 @@ public sealed class MatchmakingRegistry
     private readonly Func<bool> _pairing;
     private readonly Func<string, string, bool> _friends;
     private readonly Func<string, IReadOnlyCollection<string>> _friendsOf;
+    private readonly Func<string, string, bool> _playWith;
     private readonly Func<string, bool> _online;
     private readonly Func<string, long?> _barredUntil;
     private readonly TimeSpan _friendHold;
@@ -246,14 +247,20 @@ public sealed class MatchmakingRegistry
     /// <param name="friendsOf">A player's launcher friends, for the friend hold. Null: none.</param>
     /// <param name="online">Whether a player is connected (PlayerPresence), for the friend hold. Null: nobody.</param>
     /// <param name="friendHold">The friend hold; null is <see cref="FriendHold"/>.</param>
+    /// <param name="playWith">
+    /// Whether two online Friendlies searches may pair given the players' play-with reservations (a tournament fixture or
+    /// Play a Friend: <c>LauncherFriends.PlayWithAllows</c>). Never used by a ranked mode. Null allows every pair.
+    /// </param>
     /// <param name="barredUntil">
     /// When a player's online-search cooldown ends (unix seconds; <c>LeaverCooldown</c>), null when they may search. A barred
     /// search is answered like a paused one: never queued nor paired. Null bars nobody.
     /// </param>
     public MatchmakingRegistry(GameplayRelay? relay, ILogger log, TimeProvider? time = null, Func<string, string, bool>? compatible = null,
         Func<bool>? pairing = null, Func<string, string, bool>? friends = null, Func<string, IReadOnlyCollection<string>>? friendsOf = null,
-        Func<string, bool>? online = null, TimeSpan? friendHold = null, Func<string, long?>? barredUntil = null)
+        Func<string, bool>? online = null, TimeSpan? friendHold = null, Func<string, long?>? barredUntil = null,
+        Func<string, string, bool>? playWith = null)
     {
+        _playWith = playWith ?? ((_, _) => true);
         _relay = relay;
         _compatible = compatible ?? ((_, _) => true);
         _pairing = pairing ?? (() => true);
@@ -441,7 +448,7 @@ public sealed class MatchmakingRegistry
         var mine = HouseRules.Preferences(newest.Payload);
         var now = Environment.TickCount64;
         var agreeing = new List<(MatchmakingEntry Entry, int? Type)>();
-        foreach (var entry in waiting.Where(entry => _compatible(entry.PlayerId, newest.PlayerId)))
+        foreach (var entry in waiting.Where(entry => _compatible(entry.PlayerId, newest.PlayerId) && _playWith(entry.PlayerId, newest.PlayerId)))
         {
             var (compatible, type) = HouseRules.Agree(HouseRules.Preferences(entry.Payload), mine);
             if (compatible)

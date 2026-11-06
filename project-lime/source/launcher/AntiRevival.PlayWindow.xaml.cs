@@ -16,9 +16,10 @@ using System.Windows.Threading;
 namespace AntiRevival.Launcher;
 
 /// <summary>
-/// The Anti Revival launcher: choose FIFA 21 or FIFA 20 and an account, press Play. Every match and club is on the
-/// Anti Revival VPS (the server codes are built in, see <see cref="VpsEdition"/>); this PC never hosts.
-/// Pages: Play, Overview (the account's matches, from the server), Settings (Steam, game files), Diagnostics.
+/// The Anti Grind launcher: sign in with Discord, choose FIFA 21 or FIFA 20, press Play. Every match and club is on the
+/// Anti Grind VPS (the server codes are built in, see <see cref="VpsEdition"/>); this PC never hosts. The player's identity
+/// is their Discord account, linked by the hub to one game account (AntiRevival.Hub.cs, AntiRevival.PlayWindow.Hub.cs).
+/// Pages: Home (dashboard), Play, Tournaments, Friends, Matches (direct matches), Settings, Diagnostics.
 /// </summary>
 public partial class PlayWindow : Window
 {
@@ -27,7 +28,6 @@ public partial class PlayWindow : Window
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private bool busy;
     private string lastError = "";
-    private JsonObject? overview;
     private readonly Version? runningVersion;
     private UpdateCheck.Release? availableUpdate;
 
@@ -38,7 +38,6 @@ public partial class PlayWindow : Window
     private string GameName => Is21 ? "FIFA 21" : "FIFA 20";
     private bool Fifa20Active => fifa20.IsHostRunning || fifa20.IsGuestRunning;
     private bool Fifa21Active => fifa21.IsHostRunning || fifa21.IsGuestConnected;
-    private AccountProfiles Accounts => Is21 ? fifa21.Accounts : fifa20.Accounts;
 
     public PlayWindow(string runtimeRoot)
     {
@@ -55,8 +54,8 @@ public partial class PlayWindow : Window
 
         string game = fifa20.LoadSettings()["selectedGame"]?.GetValue<string>() ?? "21";
         (game == "20" ? Fifa20Radio : Fifa21Radio).IsChecked = true;
-        RefreshAccounts();
         RefreshSettings();
+        InitHub();
 
         refreshTimer.Tick += (_, _) => { if (!busy) Render(); };
         refreshTimer.Start();
@@ -64,9 +63,7 @@ public partial class PlayWindow : Window
         UpdateStatusText.Text = $"You have version {runningVersion}.";
         Loaded += async (_, _) =>
         {
-            // Accounts the owner added in Anti Revival Tools appear without a launcher update.
-            if (UpdateCheck.ServerAddress() is { } host && await AccountProfiles.RefreshServerAccountsAsync($"http://{host}/launcher/accounts.json"))
-                RefreshAccounts();
+            await StartHubAsync();
             await CheckForUpdatesAsync(announce: true);
         };
     }
@@ -90,14 +87,14 @@ public partial class PlayWindow : Window
             UpdateBanner.Visibility = newer ? Visibility.Visible : Visibility.Collapsed;
             if (newer)
             {
-                UpdateBannerTitle.Text = $"Anti Revival {latest.Version} is available";
+                UpdateBannerTitle.Text = $"Anti Grind {latest.Version} is available";
                 UpdateBannerText.Text = (latest.Notes.Length > 0 ? latest.Notes + " " : "") + "It installs itself when the launcher starts; if that did not work, download it and run it once: it replaces this launcher.";
                 if (announce || manual)
                 {
-                    if (MessageBox.Show(this, $"Anti Revival {latest.Version} is available. You have {runningVersion}.\n\n" +
+                    if (MessageBox.Show(this, $"Anti Grind {latest.Version} is available. You have {runningVersion}.\n\n" +
                                               (latest.Notes.Length > 0 ? latest.Notes + "\n\n" : "") +
                                               "It could not install itself (no internet or no write access to the launcher's folder). Download it now? Run it once and it replaces this launcher.",
-                            "Anti Revival — update available", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+                            "Anti Grind — update available", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
                         OpenDownload();
                 }
             }
@@ -105,11 +102,11 @@ public partial class PlayWindow : Window
         catch (Exception error) when (error is HttpRequestException or TaskCanceledException or InvalidDataException or InvalidOperationException or System.Text.Json.JsonException)
         {
             UpdateStatusText.Text = $"You have version {runningVersion}. Could not check for updates: {(error is HttpRequestException or TaskCanceledException ? "the server did not answer." : error.Message)}";
-            if (manual) MessageBox.Show(this, UpdateStatusText.Text, "Anti Revival");
+            if (manual) MessageBox.Show(this, UpdateStatusText.Text, "Anti Grind");
         }
         finally { CheckUpdatesButton.IsEnabled = true; }
         if (manual && availableUpdate is null && UpdateStatusText.Text.StartsWith("You have the latest", StringComparison.Ordinal))
-            MessageBox.Show(this, UpdateStatusText.Text, "Anti Revival");
+            MessageBox.Show(this, UpdateStatusText.Text, "Anti Grind");
     }
 
     private void DownloadUpdateButton_Click(object sender, RoutedEventArgs e) => OpenDownload();
@@ -124,11 +121,17 @@ public partial class PlayWindow : Window
 
     private async void Nav_Checked(object sender, RoutedEventArgs e)
     {
-        if (PlayPage is null) return;   // during InitializeComponent
+        if (PlayPage is null || HomePage is null || DiagnosticsPage is null) return;   // during InitializeComponent
+        HomePage.Visibility = NavHome.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         PlayPage.Visibility = NavPlay.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        TournamentsPage.Visibility = NavTournaments.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        FriendsPage.Visibility = NavFriends.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         OverviewPage.Visibility = NavOverview.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         SettingsPage.Visibility = NavSettings.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsPage.Visibility = NavDiagnostics.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        if (NavHome.IsChecked == true) await RefreshDashboardAsync();
+        if (NavTournaments.IsChecked == true) await LoadTournamentsAsync();
+        if (NavFriends.IsChecked == true) await LoadFriendsAsync();
         if (NavOverview.IsChecked == true) await LoadOverviewAsync(fetch: true);
         if (NavSettings.IsChecked == true) RefreshSettings();
     }
@@ -138,22 +141,9 @@ public partial class PlayWindow : Window
         if (fifa20 is null) return;   // during InitializeComponent
         try { fifa20.SaveSettings(s => s["selectedGame"] = Is21 ? "21" : "20"); } catch (IOException) { }
         lastError = "";
-        RefreshAccounts();
         Render();
-        if (NavOverview.IsChecked == true) { overview = null; await LoadOverviewAsync(fetch: true); }
-    }
-
-    private void RefreshAccounts()
-    {
-        AccountComboBox.ItemsSource = Accounts.All();
-        AccountComboBox.Text = Accounts.Selected(host: false);
-    }
-
-    /// <summary>The typed or chosen account, spelled as saved when it differs only in case (one account per name).</summary>
-    private string ChosenAccount()
-    {
-        string typed = AccountComboBox.Text.Trim();
-        return Accounts.All().FirstOrDefault(name => string.Equals(name, typed, StringComparison.OrdinalIgnoreCase)) ?? typed;
+        if (NavOverview.IsChecked == true) await LoadOverviewAsync(fetch: true);
+        if (NavHome.IsChecked == true) RenderDashboard();
     }
 
     // ------------------------------------------------------------------ play
@@ -163,13 +153,18 @@ public partial class PlayWindow : Window
         if (busy) return;
         string code = VpsEdition.Code(Is21);
         if (code.Length == 0) { Fail("This launcher was built without the server's address. Ask the owner for a new launcher."); return; }
-        string account = ChosenAccount();
-        if (AccountProfiles.Problem(account) is { } problem) { Fail(problem); AccountComboBox.Focus(); return; }
+        // The Discord account's game account, its friends and a tournament match due now (the hub's play plan).
+        PlayPlan? plan = await PlayPlanAsync();
+        if (plan is null) return;
+        string account = plan.Account;
+        if (AccountProfiles.Problem(account) is { } problem) { Fail("Your linked game account is not valid: " + problem + " Ask the owner to link your Discord to your account."); return; }
         // A VPN tunnel on this PC would carry every game packet through its proxy (seconds of lag): route the server around it.
         if (UpdateCheck.ServerAddress() is { } server && await NetworkPath.KeepServerOutsideTunnelAsync(server) is { } direct)
             (Is21 ? (Action<string>)fifa21.Log : fifa20.Log)((direct.Ok ? "Direct route: " : "Direct route not set: ") + direct.Detail);
         if (Is21)
         {
+            fifa21.ClaimFriends = plan.Friends;
+            fifa21.ClaimPlayWith = plan.PlayWith;
             await RunAsync(() => fifa21.GuestAndPlayAsync(code, Fifa20Active, NetworkMode.Lan, account, null));
         }
         else
@@ -178,9 +173,15 @@ public partial class PlayWindow : Window
             JoinTarget target;
             try { target = JoinTarget.Parse(code); }
             catch (FormatException error) { Fail("The built-in server code is damaged: " + error.Message); return; }
+            if (hub?.SignedIn == true) fifa20.SaveFriends(string.Join(",", plan.Friends));   // the hub's friends replace the old list
             await RunAsync(() => fifa20.GuestAndPlayAsync(target, NetworkMode.Lan, account));
+            if (Fifa20Active && plan.PlayWith is { Length: > 0 })
+            {
+                try { await fifa20.FriendsAsync(playWith: plan.PlayWith); }
+                catch (InvalidOperationException error) { fifa20.Log("Tournament opponent not reserved: " + error.Message); }
+            }
         }
-        RefreshAccounts();
+        await AfterPlayAsync(plan);
     }
 
     private async void StopButton_Click(object sender, RoutedEventArgs e)
@@ -239,9 +240,9 @@ public partial class PlayWindow : Window
         (StatusText.Text, StatusDot.Fill) =
             busy ? ("Working… each step appears below.", Brush("WarningBrush"))
             : errorText.Length > 0 ? ("Play did not start.", Brush("DangerBrush"))
-            : connection is { Ok: true } ? ("Playing on the Anti Revival server.", Brush("SuccessBrush"))
+            : connection is { Ok: true } ? ("Playing on the Anti Grind server.", Brush("SuccessBrush"))
             : anyActive ? ("Connected. The game is starting.", Brush("SuccessBrush"))
-            : ("Choose your account and press Play.", Brush("MutedBrush"));
+            : ("Press Play to start the game.", Brush("MutedBrush"));
         (NavStatusText.Text, NavDot.Fill) = anyActive ? ($"{(Fifa21Active ? "FIFA 21" : "FIFA 20")} running", Brush("SuccessBrush"))
                                                       : ("Nothing running", Brush("MutedBrush"));
 
@@ -249,94 +250,69 @@ public partial class PlayWindow : Window
         GameMissingRow.Visibility = found ? Visibility.Collapsed : Visibility.Visible;
         GameMissingText.Text = $"{(Is21 ? "FIFA21.exe" : "FIFA20.exe")} was not found on this PC.";
 
-        AccountComboBox.IsEnabled = Fifa20Radio.IsEnabled = Fifa21Radio.IsEnabled = !busy && !anyActive;
-        PlayButton.IsEnabled = !busy && !anyActive && found;
+        Fifa20Radio.IsEnabled = Fifa21Radio.IsEnabled = !busy && !anyActive;
+        PlayButton.IsEnabled = !busy && !anyActive && found && (hub?.SignedIn == true || CanPlayWithoutDiscord);
         PlayButton.Content = busy ? "WORKING…" : "PLAY";
         StopButton.Visibility = anyActive || fifa20.HostsRoutingActive || fifa21.HostsRoutingActive ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = !busy;
     }
 
-    // ------------------------------------------------------------------ overview
+    // ------------------------------------------------------------------ overview: direct matches (from the hub)
 
     private async void RefreshOverviewButton_Click(object sender, RoutedEventArgs e) => await LoadOverviewAsync(fetch: true);
 
-    private void OverviewAccount_Changed(object sender, SelectionChangedEventArgs e) => RenderOverview();
-
     private async Task LoadOverviewAsync(bool fetch)
     {
-        OverviewTitle.Text = $"{GameName} Overview";
-        bool canFetch = Is21 ? fifa21.CanFetchOverview : fifa20.CanFetchOverview;
-        string? problem = null;
-        if (fetch && canFetch)
-        {
-            RefreshOverviewButton.IsEnabled = false;
-            OverviewSourceText.Text = "Loading from the Anti Revival server…";
-            try { overview = Is21 ? await fifa21.FetchOverviewAsync() : await fifa20.FetchOverviewAsync(); }
-            catch (Exception error) when (error is InvalidOperationException or HttpRequestException or TaskCanceledException or IOException
-                                              or InvalidDataException or System.Text.Json.JsonException)
-            {
-                problem = error is HttpRequestException or TaskCanceledException ? "The server did not answer." : error.Message;
-            }
-            finally { RefreshOverviewButton.IsEnabled = true; }
-        }
-        overview ??= Is21 ? fifa21.LoadOverviewCache() : fifa20.LoadOverviewCache();
-        string saved = overview is not null && DateTimeOffset.TryParse(overview["fetchedAt"]?.GetValue<string>(), out var at)
-            ? $"Updated {at.LocalDateTime:g}." : "";
-        OverviewSourceText.Text = problem is not null ? $"{problem} {(saved.Length > 0 ? "Showing the saved copy. " + saved : "")}"
-            : !canFetch ? $"FIFA 20 results load while you play. {saved}"
-            : saved;
-
-        string? keep = OverviewAccountComboBox.SelectedItem as string ?? ChosenAccount();
-        List<string> names = OverviewAccounts().Select(a => Str(a, "name")).Where(n => n.Length > 0).ToList();
-        OverviewAccountComboBox.ItemsSource = names;
-        OverviewAccountComboBox.SelectedItem = names.FirstOrDefault(n => string.Equals(n, keep, StringComparison.OrdinalIgnoreCase)) ?? names.FirstOrDefault();
-        RenderOverview();
-    }
-
-    private IEnumerable<JsonObject> OverviewAccounts() => (overview?["data"]?["accounts"] as JsonArray ?? []).OfType<JsonObject>();
-
-    private void RenderOverview()
-    {
+        OverviewTitle.Text = $"{GameName} matches";
         OverviewStats.Children.Clear();
         OverviewMatches.Children.Clear();
-        JsonObject? account = OverviewAccounts().FirstOrDefault(a => Str(a, "name") == OverviewAccountComboBox.SelectedItem as string);
-        if (account is null)
+        if (hub is not { SignedIn: true })
         {
-            OverviewMatches.Children.Add(Note(overview is null ? "No results yet." : "This account has no club on the server yet. Play once with it."));
+            OverviewSourceText.Text = "Sign in with Discord to see your matches.";
             return;
         }
-        JsonObject history = account["history"] as JsonObject ?? new JsonObject();
-        long played = Int(history, "played"), won = Int(history, "won");
-        OverviewStats.Children.Add(StatTile("MATCHES", played.ToString(CultureInfo.CurrentCulture)));
-        OverviewStats.Children.Add(StatTile("RECORD", $"{won}-{Int(history, "draw")}-{Int(history, "loss")}"));
-        OverviewStats.Children.Add(StatTile("WIN RATE", played == 0 ? "—" : $"{100.0 * won / played:0}%"));
-        OverviewStats.Children.Add(StatTile("GOALS", $"{Int(history, "goalsFor")} : {Int(history, "goalsAgainst")}"));
-
-        long clubId = Int(account, "clubId");
-        var matches = (overview?["data"]?["matches"] as JsonArray ?? []).OfType<JsonObject>().Where(m => Int(m, "clubId") == clubId).Take(30).ToList();
-        if (matches.Count == 0) OverviewMatches.Children.Add(Note("No recorded match yet."));
-        foreach (JsonObject match in matches)
+        RefreshOverviewButton.IsEnabled = false;
+        OverviewSourceText.Text = "Loading from the Anti Grind server…";
+        try
         {
-            string when = DateTimeOffset.FromUnixTimeSeconds(Int(match, "playedAt")).LocalDateTime.ToString("dd MMM HH:mm", CultureInfo.CurrentCulture);
-            string opponent = Str(match, "opponent") is { Length: > 0 } name ? name : "CPU / unknown";
-            string outcome = Str(match, "outcome");
-            var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
-            string[] cells = [when, ModeName(Str(match, "mode")), $"vs {opponent}", $"{Int(match, "goalsFor")} - {Int(match, "goalsAgainst")}", outcome.Length > 0 ? outcome[..1].ToUpperInvariant() : ""];
-            for (int i = 0; i < cells.Length; i++)
+            JsonObject me = dashboard ?? await hub.DashboardAsync();
+            JsonObject matchesReply = await hub.GetAsync("/api/matches");
+            string game = Is21 ? "fifa21" : "fifa20";
+            JsonObject profile = me["games"]?[game] as JsonObject ?? new JsonObject();
+            JsonObject totals = profile["totals"] as JsonObject ?? new JsonObject();
+            var matches = (matchesReply["matches"] as JsonArray ?? []).OfType<JsonObject>().Where(m => Str(m, "game") == game).ToList();
+            long played = Int(totals, "played"), won = Int(totals, "won");
+            OverviewStats.Children.Add(StatTile("MATCHES", played.ToString(CultureInfo.CurrentCulture)));
+            OverviewStats.Children.Add(StatTile("RECORD", $"{won}-{Int(totals, "drawn")}-{Int(totals, "lost")}"));
+            OverviewStats.Children.Add(StatTile("WIN RATE", played == 0 ? "—" : $"{100.0 * won / played:0}%"));
+            OverviewStats.Children.Add(StatTile("GOALS", $"{Int(totals, "gf")} : {Int(totals, "ga")}"));
+            OverviewSourceText.Text = $"{hub.Account} on the Anti Grind server · updated {DateTime.Now:t}";
+            if (matches.Count == 0) OverviewMatches.Children.Add(Note("No match against another player yet in " + GameName + "."));
+            foreach (JsonObject match in matches.Take(30))
             {
-                var text = new TextBlock { Text = cells[i], FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
-                if (i == 4) text.Foreground = outcome.StartsWith('w') ? Brush("SuccessBrush") : outcome.StartsWith('l') ? Brush("DangerBrush") : Brush("WarningBrush");
-                else if (i < 2) text.Foreground = Brush("SecondaryText");
-                Grid.SetColumn(text, i);
-                row.Children.Add(text);
+                string when = DateTimeOffset.FromUnixTimeSeconds(Int(match, "playedAt")).LocalDateTime.ToString("dd MMM HH:mm", CultureInfo.CurrentCulture);
+                string opponent = Str(match, "opponent") is { Length: > 0 } name ? name : "unknown";
+                string outcome = Str(match, "outcome");
+                var row = new Grid { Margin = new Thickness(0, 6, 0, 6) };
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(100) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(130) });
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(60) });
+                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(30) });
+                string[] cells = [when, ModeName(Str(match, "mode")), $"vs {opponent}", $"{Int(match, "goalsFor")} - {Int(match, "goalsAgainst")}", outcome.Length > 0 ? outcome[..1].ToUpperInvariant() : ""];
+                for (int i = 0; i < cells.Length; i++)
+                {
+                    var text = new TextBlock { Text = cells[i], FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis };
+                    if (i == 4) text.Foreground = outcome.StartsWith('w') ? Brush("SuccessBrush") : outcome.StartsWith('l') ? Brush("DangerBrush") : Brush("WarningBrush");
+                    else if (i < 2) text.Foreground = Brush("SecondaryText");
+                    Grid.SetColumn(text, i);
+                    row.Children.Add(text);
+                }
+                OverviewMatches.Children.Add(row);
             }
-            OverviewMatches.Children.Add(row);
         }
+        catch (HubException error) { OverviewSourceText.Text = error.Message; }
+        finally { RefreshOverviewButton.IsEnabled = true; }
     }
 
     private static string ModeName(string mode) => mode switch
@@ -344,6 +320,7 @@ public partial class PlayWindow : Window
         "rivals" => "Division Rivals",
         "weekend_league" => "FUT Champions",
         "squad_battles" => "Squad Battles",
+        "friendly" => "Online Friendly",
         _ => "Friendly / other",
     };
 
@@ -390,7 +367,7 @@ public partial class PlayWindow : Window
             if (sender == Fifa20SteamCheckBox) fifa20.LaunchViaSteam = Fifa20SteamCheckBox.IsChecked == true;
             else fifa21.LaunchViaSteam = Fifa21SteamCheckBox.IsChecked == true;
         }
-        catch (IOException error) { MessageBox.Show(this, error.Message, "Anti Revival — setting not saved"); }
+        catch (IOException error) { MessageBox.Show(this, error.Message, "Anti Grind — setting not saved"); }
         RefreshSettings();
     }
 
@@ -444,7 +421,7 @@ public partial class PlayWindow : Window
                 : $"Direct through \"{route.Value.Name}\"." + (vpn.Length > 0 ? $" The VPN ({string.Join(", ", vpn)}) stays on for everything else." : ""), tunnelled ? false : true));
 
             bool leftovers = !(Fifa20Active || Fifa21Active) && (HostsRouting.Fifa20.HasOurLines() || HostsRouting.Fifa21.HasOurLines());
-            steps.Add(new("Hosts file", leftovers ? "Anti Revival lines are still in the hosts file with no game running: press Close game & clean up." : "Clean.", leftovers ? null : true));
+            steps.Add(new("Hosts file", leftovers ? "Anti Grind lines are still in the hosts file with no game running: press Close game & clean up." : "Clean.", leftovers ? null : true));
 
             foreach ((string game, bool on, int number, string exe) in new[] { ("FIFA 21", fifa21.LaunchViaSteam, 21, fifa21.GamePath), ("FIFA 20", fifa20.LaunchViaSteam, 20, fifa20.GamePath) })
             {
@@ -464,8 +441,8 @@ public partial class PlayWindow : Window
 
     private async void CloseGameButton_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, "Close FIFA and every Anti Revival background task, and restore the hosts file?\n\nA match in progress is lost. Your clubs are not affected.",
-                "Anti Revival", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (MessageBox.Show(this, "Close FIFA and every Anti Grind background task, and restore the hosts file?\n\nA match in progress is lost. Your clubs are not affected.",
+                "Anti Grind", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
         CloseGameButton.IsEnabled = false;
         try
         {
@@ -491,17 +468,18 @@ public partial class PlayWindow : Window
     {
         if ((Fifa20Active || Fifa21Active) &&
             MessageBox.Show(this, "A game session is running. Closing stops it and restores the hosts file.\n\nClose anyway?",
-                "Anti Revival", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                "Anti Grind", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
         {
             e.Cancel = true;
             return;
         }
         refreshTimer.Stop();
+        StopHub();
         foreach (HostsRouting routing in new[] { HostsRouting.Fifa20, HostsRouting.Fifa21 })
         {
             if (AppPaths.IsSandbox || !routing.HasOurLines()) continue;   // a test launcher leaves the PC's hosts file alone
             string? problem = Task.Run(routing.RemoveAsync).GetAwaiter().GetResult();
-            if (problem is not null) MessageBox.Show(this, problem, "Anti Revival — hosts file", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (problem is not null) MessageBox.Show(this, problem, "Anti Grind — hosts file", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         fifa20.Dispose();
         fifa21.Dispose();

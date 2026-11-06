@@ -15,7 +15,7 @@ internal sealed partial class AccountProfiles(Func<JsonObject> load, Action<Acti
     public static readonly string[] Defaults = ["kevin", "regeed", "kxyn", "Cesar", "jake", "Lime"];
 
     /// <summary>
-    /// Accounts the owner added in Anti Revival Tools (http://&lt;VPS&gt;/launcher/accounts.json, a JSON list of names), so a
+    /// Accounts the owner added in Anti Grind Tools (http://&lt;VPS&gt;/launcher/accounts.json, a JSON list of names), so a
     /// new account reaches every launcher without an update; cached for starts without the server.
     /// </summary>
     public static IReadOnlyList<string> ServerAccounts { get; private set; } = ReadServerCache();

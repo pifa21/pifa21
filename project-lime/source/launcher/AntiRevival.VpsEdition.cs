@@ -4,7 +4,7 @@ namespace AntiRevival.Launcher;
 
 /// <summary>
 /// The VPS edition (owner, 2026-11-01: "Play only, not Join or Host"; no player-to-player networking): every match and
-/// club lives on the Anti Revival VPS, so the launcher shows one Play button per game and always joins the VPS. Nobody
+/// club lives on the Anti Grind VPS, so the launcher shows one Play button per game and always joins the VPS. Nobody
 /// hosts on a home PC. The VPS connection codes (they carry the servers' account
 /// tokens) come from the build's environment (VpsFifa21Code, VpsFifa20Code, VpsFifa20QosPort), never from the source.
 /// </summary>

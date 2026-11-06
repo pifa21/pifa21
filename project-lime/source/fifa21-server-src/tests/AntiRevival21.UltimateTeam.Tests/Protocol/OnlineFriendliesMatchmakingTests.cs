@@ -209,6 +209,46 @@ public sealed class OnlineFriendliesMatchmakingTests
         Assert.Equal(new[] { HostId, ThirdId }, rivals.TakeReady(ThirdId, third)!.Players.Select(player => player.PlayerId));
     }
 
+    [Fact]
+    public void ATournamentReservationPairsOnlyTheTwoFixturePlayersInFriendlies()
+    {
+        // Anti Grind tournaments (2026-11-06): the hub tells the claim who the player's opponent is; online Friendlies then
+        // pair the two only with each other, while Rivals is untouched. Friends by account name map to claim identities.
+        using var clients = new Clients();
+        var host = clients.Connect(HostId, "10.0.0.5");
+        var guest = clients.Connect(GuestId, "10.0.0.6");
+        var third = clients.Connect(ThirdId, "10.0.0.7");
+        var friends = new LauncherFriends();
+        var now = DateTimeOffset.UtcNow;
+        string alpha = PeerAccounts.IdentityOf("alpha").Id, beta = PeerAccounts.IdentityOf("Beta").Id;
+        friends.RecordAccounts(alpha, new[] { "beta", "alpha", "bad name!" });
+        friends.RecordAccounts(beta, new[] { "ALPHA" });
+        Assert.True(friends.Mutual(alpha, beta));
+        Assert.Equal(new[] { beta }, friends.Of(alpha));
+
+        friends.SetPlayWith(HostId, "x-fixture", now);       // a name, not an id: reserved for that account's identity
+        Assert.Equal(PeerAccounts.IdentityOf("x-fixture").Id, friends.PlayWith(HostId, now));
+        Assert.Null(friends.PlayWith(HostId, now + LauncherFriends.PlayWithHold + TimeSpan.FromSeconds(1)));
+        friends.SetPlayWith(HostId, null, now);
+        Assert.Null(friends.PlayWith(HostId, now));
+
+        // Reserve host and third for each other by stubbing the rule the registry asks (ids here are test ids).
+        var pairs = new HashSet<(string, string)> { (HostId, ThirdId), (ThirdId, HostId) };
+        bool Reserved(string a, string b) => (a != HostId && a != ThirdId && b != HostId && b != ThirdId) || pairs.Contains((a, b));
+        var registry = new MatchmakingRegistry(null, NullLogger.Instance, playWith: Reserved);
+        registry.Start(HostId, "FUT_HouseRules", Friendly(3), host);
+        registry.Start(GuestId, "FUT_HouseRules", Friendly(3), guest);
+        Assert.Null(registry.GameIdFor(HostId));                 // the host waits for its fixture opponent
+        registry.Start(ThirdId, "FUT_HouseRules", Friendly(3), third);
+        Assert.Equal(new[] { HostId, ThirdId }, registry.TakeReady(ThirdId, third)!.Players.Select(player => player.PlayerId));
+        Assert.True(registry.IsSearching(GuestId));
+
+        var rivals = new MatchmakingRegistry(null, NullLogger.Instance, playWith: Reserved);
+        rivals.Start(HostId, "FUT_Rivals", Array.Empty<byte>(), host);
+        rivals.Start(GuestId, "FUT_Rivals", Array.Empty<byte>(), guest);
+        Assert.NotNull(rivals.GameIdFor(HostId));                // ranked pairing ignores reservations
+    }
+
     /// <summary>A roster that pairs the test's club with one opponent in an online Friendly or a Rivals game.</summary>
     private sealed class FixedRoster(OnlineOpponent opponent) : IMatchRoster
     {

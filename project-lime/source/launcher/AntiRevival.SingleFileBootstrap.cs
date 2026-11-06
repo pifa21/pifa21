@@ -88,7 +88,7 @@ internal static class SingleFileBootstrap
         Directory.CreateDirectory(staging);
         try
         {
-            progress.Report("Setting up Anti Revival (first start of this version)…|0");
+            progress.Report("Setting up Anti Grind (first start of this version)…|0");
             using ZipArchive archive = new(payload, ZipArchiveMode.Read, leaveOpen: true);
             ZipArchiveEntry manifestEntry = archive.GetEntry(RuntimeStore.ManifestName)
                 ?? throw new InvalidDataException("The embedded runtime manifest is missing.");
@@ -130,7 +130,7 @@ internal static class SingleFileBootstrap
                 if (!string.Equals(actualHash, item.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"A bundled component failed its integrity check: {relative}");
                 completedBytes += item.Length;
-                progress.Report($"Setting up Anti Revival (first start of this version)…|{100 * completedBytes / Math.Max(1, totalBytes)}");
+                progress.Report($"Setting up Anti Grind (first start of this version)…|{100 * completedBytes / Math.Max(1, totalBytes)}");
             }
 
             await File.WriteAllTextAsync(Path.Combine(staging, RuntimeStore.CompleteName), payloadHash, cancellationToken);
@@ -161,7 +161,7 @@ internal sealed class BootstrapWindow : Window
 
     public BootstrapWindow()
     {
-        Title = "Anti Revival";
+        Title = "Anti Grind";
         Width = 460;
         Height = 290;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -182,7 +182,7 @@ internal sealed class BootstrapWindow : Window
             });
         }
         catch (Exception error) when (error is IOException or UriFormatException or NotSupportedException) { }
-        panel.Children.Add(new TextBlock { Text = "ANTI REVIVAL", FontSize = 22, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
+        panel.Children.Add(new TextBlock { Text = "ANTI GRIND", FontSize = 22, FontWeight = FontWeights.Black, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center });
         panel.Children.Add(new TextBlock { Text = "FIFA 21 · FIFA 20 Ultimate Team", FontSize = 12, Foreground = new SolidColorBrush(Color.FromRgb(0x9A, 0x9A, 0xA2)), HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 22) });
         progress = new ProgressBar { IsIndeterminate = true, Height = 4, Foreground = accent, Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x2B)), BorderThickness = new Thickness(0) };
         panel.Children.Add(progress);

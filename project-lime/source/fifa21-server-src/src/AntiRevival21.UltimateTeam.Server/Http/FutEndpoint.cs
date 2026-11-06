@@ -260,13 +260,17 @@ public sealed class FutEndpoint
             await Reply(400, new { ok = false, error = "ipv4_peer_required" });
             return;
         }
-        string? token, account, team;
+        string? token, account, team, playWith;
+        string[]? friends;
         try
         {
             var json = JsonNode.Parse(body) as JsonObject;
             token = json?["token"]?.GetValue<string>();
             account = json?["account"]?.GetValue<string>()?.Trim();
             team = json?["team"]?.GetValue<string>()?.Trim();
+            // Anti Grind hub (2026-11-06): the account's friends and the opponent of a tournament match due now.
+            friends = (json?["friends"] as JsonArray)?.Select(node => node?.GetValue<string>() ?? "").Take(Access.LauncherFriends.MaxFriends).ToArray();
+            playWith = json?["playWith"]?.GetValue<string>()?.Trim();
         }
         catch (Exception error) when (error is System.Text.Json.JsonException or InvalidOperationException or FormatException)
         {
@@ -280,10 +284,15 @@ public sealed class FutEndpoint
             await Reply(result.Status, new { ok = false, error = result.Error });
             return;
         }
+        if (friends is not null)
+        {
+            Access.LauncherFriends.Shared.RecordAccounts(player.Id, friends);
+        }
+        Access.LauncherFriends.Shared.SetPlayWith(player.Id, playWith, DateTimeOffset.UtcNow);
         using var lease = await _players.AcquireAsync(player, context.RequestAborted);
         var config = lease.Session.Game.Config;
-        _log.LogInformation("ANTI-REVIVAL ACCOUNT {Peer} plays as {Account}: persona {Persona} {Display}, club {Club} ({Abbr})",
-            address, account, player.PersonaId, config.DisplayName, config.ClubName, config.ClubAbbr);
+        _log.LogInformation("ANTI-REVIVAL ACCOUNT {Peer} plays as {Account}: persona {Persona} {Display}, club {Club} ({Abbr}), friends {Friends}, play with {PlayWith}",
+            address, account, player.PersonaId, config.DisplayName, config.ClubName, config.ClubAbbr, friends?.Length ?? 0, playWith ?? "anyone");
         await Reply(200, new
         {
             ok = true, account, personaId = player.PersonaId, displayName = config.DisplayName,

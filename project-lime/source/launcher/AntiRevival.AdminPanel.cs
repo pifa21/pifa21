@@ -42,7 +42,7 @@ internal sealed partial class Fifa21OnlineManager
         if (IsHostRunning) throw new InvalidOperationException("This PC is hosting FIFA 21: the Admin Panel is already available from the host.");
         if (!File.Exists(ServerExe)) throw new InvalidOperationException("The FIFA 21 server is missing from this launcher build.");
         if (await AdminPanelAnswersAsync())
-            throw new InvalidOperationException($"Something already answers on port {AdminPanelPort}. If it is another Anti Revival launcher's host, open the panel from there.");
+            throw new InvalidOperationException($"Something already answers on port {AdminPanelPort}. If it is another Anti Grind launcher's host, open the panel from there.");
         StopOrphanHost();
         // The server binds its FIFA 21 services on 127.0.0.1 as well: refuse clearly if another program holds one.
         var busy = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(endpoint => endpoint.Port).ToHashSet();

@@ -12,8 +12,8 @@
     <EnableDefaultItems>false</EnableDefaultItems>
     <AssemblyName>AntiRevival.Launcher.App</AssemblyName>
     <RootNamespace>AntiRevival.Launcher</RootNamespace>
-    <Product>Anti Revival Launcher</Product>
-    <Company>Anti Revival</Company>
+    <Product>Anti Grind Launcher</Product>
+    <Company>Anti Grind</Company>
     <Deterministic>true</Deterministic>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
@@ -22,6 +22,8 @@
     <Page Include="..\AntiRevival.Theme.xaml" Link="AntiRevival.Theme.xaml" />
     <Page Include="..\AntiRevival.Theme.Light.xaml" Link="AntiRevival.Theme.Light.xaml" />
     <Compile Include="..\AntiRevival.PlayWindow.xaml.cs" Link="AntiRevival.PlayWindow.xaml.cs" />
+    <Compile Include="..\AntiRevival.PlayWindow.Hub.cs" Link="AntiRevival.PlayWindow.Hub.cs" />
+    <Compile Include="..\AntiRevival.Hub.cs" Link="AntiRevival.Hub.cs" />
     <Compile Include="..\AntiRevival.LauncherEntry.cs" Link="AntiRevival.LauncherEntry.cs" />
     <Compile Include="..\AntiRevival.SupportTools.cs" Link="AntiRevival.SupportTools.cs" />
     <Compile Include="..\AntiRevival.AdminPanel.cs" Link="AntiRevival.AdminPanel.cs" />
@@ -55,7 +57,7 @@
     <Resource Include="..\assets\AntiRevivalLogo.png" Link="assets\AntiRevivalLogo.png" />
     <Resource Include="..\launcherimage.webp" Link="launcherimage.webp" />
   </ItemGroup>
-  <!-- The one launcher (owner, 2026-11-01): Play only, every account, always the Anti Revival VPS. The VPS connection codes
+  <!-- The one launcher (owner, 2026-11-01): Play only, every account, always the Anti Grind VPS. The VPS connection codes
        come from the build environment (VpsFifa21Code, VpsFifa20Code, VpsFifa20QosPort), never from Git. -->
   <PropertyGroup>
     <DefineConstants>$(DefineConstants);VPS_EDITION</DefineConstants>

@@ -80,19 +80,19 @@ internal static class SupportTools
             steps.Add(new("Crashed-session cleanup", "Checked for router port forwards left by a crashed session; any this launcher had created were removed (other forwards are never touched).", true));
         }
 
-        // 3. Hosts-file entries left behind (only Anti Revival's own lines; other entries are never touched).
+        // 3. Hosts-file entries left behind (only Anti Grind's own lines; other entries are never touched).
         foreach ((string game, HostsRouting routing) in new[] { ("FIFA 20", HostsRouting.Fifa20), ("FIFA 21", HostsRouting.Fifa21) })
         {
-            if (!routing.HasOurLines()) { steps.Add(new($"{game} hosts file", "No Anti Revival entries left in the hosts file.", true)); continue; }
-            if (sessionActive) { steps.Add(new($"{game} hosts file", "Anti Revival entries are present and in use by the running session.", true)); continue; }
-            if (!confirm($"Anti Revival's {game} entries are still in the Windows hosts file from an earlier session.\n\nRemove them now? Windows will ask for approval. Other entries in the hosts file are not changed."))
+            if (!routing.HasOurLines()) { steps.Add(new($"{game} hosts file", "No Anti Grind entries left in the hosts file.", true)); continue; }
+            if (sessionActive) { steps.Add(new($"{game} hosts file", "Anti Grind entries are present and in use by the running session.", true)); continue; }
+            if (!confirm($"Anti Grind's {game} entries are still in the Windows hosts file from an earlier session.\n\nRemove them now? Windows will ask for approval. Other entries in the hosts file are not changed."))
             {
-                steps.Add(new($"{game} hosts file", "Leftover Anti Revival entries were kept (you chose not to remove them).", null));
+                steps.Add(new($"{game} hosts file", "Leftover Anti Grind entries were kept (you chose not to remove them).", null));
                 continue;
             }
             string? problem = await routing.RemoveAsync();
             steps.Add(problem is null
-                ? new($"{game} hosts file", routing.LastKeptReason ?? "Leftover Anti Revival entries removed.", routing.LastKeptReason is null ? true : null)
+                ? new($"{game} hosts file", routing.LastKeptReason ?? "Leftover Anti Grind entries removed.", routing.LastKeptReason is null ? true : null)
                 : new($"{game} hosts file", problem, false));
         }
 
@@ -111,7 +111,7 @@ internal static class SupportTools
 
         // 6. Other launchers on this PC.
         int others = InstanceRegistry.Current.Others().Count;
-        steps.Add(new("Other launchers", others == 0 ? "No other Anti Revival launcher is running." : $"{others} other Anti Revival launcher(s) running on this PC (same-PC host/guest).", others == 0 ? true : null));
+        steps.Add(new("Other launchers", others == 0 ? "No other Anti Grind launcher is running." : $"{others} other Anti Grind launcher(s) running on this PC (same-PC host/guest).", others == 0 ? true : null));
         return steps;
     }
 
@@ -132,7 +132,7 @@ internal static class SupportTools
             var busy = HostTcpPorts.Where(port => listening.Contains(port.Port)).ToList();
             if (busy.Count == 0) steps.Add(new("Game ports", $"All {HostTcpPorts.Length} host ports are free ({string.Join(", ", HostTcpPorts.Select(p => p.Port))}).", true));
             foreach ((string name, int port) in busy)
-                steps.Add(new($"Port {port}", $"{name} port is taken by {owners.GetValueOrDefault(port, "another program")}. Close that program (or use Close Game & Background Tasks if it is an Anti Revival service), then host again.", false));
+                steps.Add(new($"Port {port}", $"{name} port is taken by {owners.GetValueOrDefault(port, "another program")}. Close that program (or use Close Game & Background Tasks if it is an Anti Grind service), then host again.", false));
             HashSet<int> udp = IPGlobalProperties.GetIPGlobalProperties().GetActiveUdpListeners().Select(endpoint => endpoint.Port).ToHashSet();
             int[] udpBusy = [.. Enumerable.Range(Fifa21OnlineManager.RelayPortStart, Fifa21OnlineManager.RelayPortEnd - Fifa21OnlineManager.RelayPortStart + 1)
                 .Append(Fifa21OnlineManager.QosUdpPort).Where(udp.Contains)];
@@ -250,7 +250,7 @@ internal static class SupportTools
         int others = InstanceRegistry.Current.Others().Count;
         if (others > 0)
         {
-            steps.Add(new("Other launchers", $"{others} other Anti Revival launcher(s) run on this PC; their game and services were left running. Close them from their own window.", null));
+            steps.Add(new("Other launchers", $"{others} other Anti Grind launcher(s) run on this PC; their game and services were left running. Close them from their own window.", null));
             return steps;
         }
 

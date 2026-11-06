@@ -96,8 +96,8 @@ internal static class NetworkPath
     }
 
     /// <summary>
-    /// local.conf with ZeroTier bound to <paramref name="bindAddress"/> (null: Anti Revival's binding removed), or null when
-    /// nothing changes. Everything else in the file is kept, and only a binding Anti Revival made (its marker) is removed.
+    /// local.conf with ZeroTier bound to <paramref name="bindAddress"/> (null: Anti Grind's binding removed), or null when
+    /// nothing changes. Everything else in the file is kept, and only a binding Anti Grind made (its marker) is removed.
     /// </summary>
     public static string? UpdatedLocalConf(string? existing, string? bindAddress)
     {
@@ -194,7 +194,7 @@ internal static class NetworkPath
     }
 
     /// <summary>
-    /// VPS launcher: when a VPN/proxy tunnel (NekoRay TUN …) carries the route to the Anti Revival server, every game packet
+    /// VPS launcher: when a VPN/proxy tunnel (NekoRay TUN …) carries the route to the Anti Grind server, every game packet
     /// takes the proxy's detour (measured 2026-11-01: 665 ms UDP median, 2.5 s per FUT request, against 88 ms / 0.18 s
     /// direct). A host route sends only the server's address through the physical adapter; the VPN stays on for everything
     /// else. Not persistent: Windows drops it at restart. Null when nothing is in the way.

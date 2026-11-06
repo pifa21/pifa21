@@ -47,8 +47,8 @@ public partial class App : Application
             string logPath = Path.Combine(AppPaths.BootstrapLogs, "bootstrap.log");
             SingleFileBootstrap.Log(error.ToString());
             bootstrap.Close();
-            MessageBox.Show($"Anti Revival could not start.\n\n{error.Message}\n\nDetails: {logPath}",
-                "Anti Revival", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"Anti Grind could not start.\n\n{error.Message}\n\nDetails: {logPath}",
+                "Anti Grind", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }

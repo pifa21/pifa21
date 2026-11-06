@@ -46,7 +46,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     public const string GameLaunchBlocker =
         "FIFA 21 only connects to the community server after AntiRevival21-LocalAuthBridge writes a build-specific trust and " +
         "auth patch into the running FIFA21.exe (the same mechanism FIFA 21 Local already uses on this PC). Extending that " +
-        "patch to online play is a game-protection bypass, so Anti Revival does not do it. Hosting, the Guest connection and " +
+        "patch to online play is a game-protection bypass, so Anti Grind does not do it. Hosting, the Guest connection and " +
         "the club session work and are verified here, but FIFA 21 itself cannot join them without an authorized, " +
         "game-supported way to trust the host.";
 
@@ -277,7 +277,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         JsonObject config = File.Exists(path) && JsonNode.Parse(File.ReadAllText(path)) is JsonObject existing ? existing : new JsonObject();
         config["display_name"] ??= "Anti Revival Host";
         // A configured club name replaces every player's own club name (ServerConfig.ForPlayer keeps a configured name), so
-        // each account's club would be "Host FC". Earlier Anti Revival builds wrote exactly these values; only those go.
+        // each account's club would be "Host FC". Earlier Anti Grind builds wrote exactly these values; only those go.
         if (config["club_name"]?.GetValue<string>() == "Host FC" && config["club_abbr"]?.GetValue<string>() == "HST")
         {
             config.Remove("club_name");
@@ -425,7 +425,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     {
         int code = await HostFirewall.RemoveAsync(FirewallGroup);
         Log(code == 0 ? "FIFA 21 firewall rules removed." : $"FIFA 21 firewall rule removal failed (exit {code}).");
-        return code == 0 ? "Anti Revival FIFA 21 firewall rules removed." : code == 1223 ? "Windows administrator approval was declined; nothing changed." : $"Windows did not remove the rules (exit {code}).";
+        return code == 0 ? "Anti Grind FIFA 21 firewall rules removed." : code == 1223 ? "Windows administrator approval was declined; nothing changed." : $"Windows did not remove the rules (exit {code}).";
     }
 
     // ------------------------------------------------------------------ guest
@@ -725,7 +725,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
 
     /// <summary>The VPS launcher's "server unreachable" text: no host to check, so name what usually blocks it.</summary>
     internal static string VpsUnreachable(IEnumerable<string> tried) =>
-        "The Anti Revival server did not answer (" + string.Join(" | ", tried) + "). The server may be down, or a VPN or firewall " +
+        "The Anti Grind server did not answer (" + string.Join(" | ", tried) + "). The server may be down, or a VPN or firewall " +
         "on this PC is in the way: turn the VPN off (or let the server address bypass it), then press Play again. Diagnostics shows what is blocked.";
 
     /// <summary>
@@ -752,17 +752,41 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         return new HttpClient(handler, disposeHandler: true) { Timeout = timeout };
     }
 
+    /// <summary>
+    /// Anti Grind hub (2026-11-06): the account's friends (account names) and the opponent of a tournament match due now, sent
+    /// with every claim; the server pairs online Friendlies with friends first and, while <see cref="ClaimPlayWith"/> stands,
+    /// only with that player.
+    /// </summary>
+    public IReadOnlyList<string> ClaimFriends { get; set; } = [];
+    public string? ClaimPlayWith { get; set; }
+    private (string Address, string Token, string Account, IPAddress? Source)? lastClaim;
+
+    /// <summary>Claims again with the current friends and play-with choice (Play with a friend while FIFA 21 runs).</summary>
+    public async Task RefreshClaimAsync()
+    {
+        if (lastClaim is not { } claim || !IsGuestConnected) throw new InvalidOperationException("Start FIFA 21 with Play first.");
+        await ClaimAccountAsync(claim.Address, claim.Token, claim.Account, claim.Source);
+        Log(ClaimPlayWith is { Length: > 0 } with ? $"Online Friendlies now pair you only with {with}." : "Online Friendlies pair anyone (friends first).");
+    }
+
     private async Task<(long PersonaId, string DisplayName, string ClubName, string ClubAbbr)> ClaimAccountAsync(string address, string token, string account, IPAddress? source = null)
     {
         using var http = SourceBoundHttp(source, TimeSpan.FromSeconds(30));
-        var body = new JsonObject { ["token"] = token, ["account"] = account };
+        var body = new JsonObject
+        {
+            ["token"] = token, ["account"] = account, ["playWith"] = ClaimPlayWith,
+            ["friends"] = new JsonArray(ClaimFriends.Select(name => (JsonNode?)JsonValue.Create(name)).ToArray()),
+        };
         using var content = new StringContent(body.ToJsonString(), Encoding.UTF8, "application/json");
         using HttpResponseMessage response = await http.PostAsync($"http://{address}:{VpsEdition.Fifa21Port(8090)}/antirevival/v1/account", content);
         string text = await response.Content.ReadAsStringAsync();
         JsonObject? reply = null;
         try { reply = JsonNode.Parse(text) as JsonObject; } catch (JsonException) { }
         if (response.IsSuccessStatusCode && reply?["ok"]?.GetValue<bool>() == true)
+        {
+            lastClaim = (address, token, account, source);
             return (reply["personaId"]!.GetValue<long>(), reply["displayName"]!.GetValue<string>(), reply["clubName"]!.GetValue<string>(), reply["clubAbbr"]!.GetValue<string>());
+        }
         string error = reply?["error"]?.GetValue<string>() ?? $"HTTP {(int)response.StatusCode}";
         throw new InvalidOperationException(error switch
         {
@@ -772,7 +796,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             "address_playing_without_account" => "This PC's FIFA 21 is still signed in to the host without an account. Close FIFA 21 first, then press the button again.",
             "account_name_invalid" => "The host refused the account name (3-16 letters, digits, '_', '.' or '-').",
             "bad_claim_token" => "The host did not accept this code's account token: it is from an earlier host session. Ask the host for the current code.",
-            "account_claims_disabled" or "HTTP 404" => "This host's FIFA 21 server does not support account selection. The host needs the current Anti Revival launcher.",
+            "account_claims_disabled" or "HTTP 404" => "This host's FIFA 21 server does not support account selection. The host needs the current Anti Grind launcher.",
             _ => "The host refused the account: " + error,
         });
     }
@@ -782,7 +806,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     {
         if (string.IsNullOrEmpty(token))
             StepFail("Account", host ? "This host session has no account token; stop hosting and press Host & Play again."
-                                     : "This code has no account part (it is from an older Anti Revival host). Ask the host for the current FIFA 21 code.");
+                                     : "This code has no account part (it is from an older Anti Grind host). Ask the host for the current FIFA 21 code.");
         Step("Account", null, $"signing this PC in to the host as '{account}'");
         try
         {
@@ -829,14 +853,14 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         using HttpResponseMessage response = await http.SendAsync(request);
         string body = await response.Content.ReadAsStringAsync();
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            throw new InvalidOperationException("The host's FIFA 21 server has no match history yet: the host needs Anti Revival Launcher 3.0.0 or newer.");
+            throw new InvalidOperationException("The host's FIFA 21 server has no match history yet: the host needs Anti Grind Launcher 3.0.0 or newer.");
         if (!response.IsSuccessStatusCode)
             throw new InvalidOperationException($"The host refused the Overview request (HTTP {(int)response.StatusCode}). Join again with the host's current code.");
         JsonObject data = JsonNode.Parse(body) as JsonObject ?? throw new InvalidDataException("The host sent an empty Overview.");
         var saved = new JsonObject
         {
             ["fetchedAt"] = DateTimeOffset.Now.ToString("O"),
-            ["source"] = IsHostRunning ? "this PC (you are hosting)" : VpsEdition.Enabled ? "the Anti Revival server" : $"host {endpoint.Address}",
+            ["source"] = IsHostRunning ? "this PC (you are hosting)" : VpsEdition.Enabled ? "the Anti Grind server" : $"host {endpoint.Address}",
             ["data"] = data,
         };
         Directory.CreateDirectory(DataRoot);
@@ -1004,7 +1028,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             try { (hosts, anchor, token) = ParseInvite(codeText); }
             catch (FormatException error) { StepFail("Join code", error.Message); throw; }
             if (anchor is null)
-                StepFail("Join code", "This code has no trust part (it is from an older Anti Revival or is just an address). Ask the host to copy the current FIFA 21 code.");
+                StepFail("Join code", "This code has no trust part (it is from an older Anti Grind or is just an address). Ask the host to copy the current FIFA 21 code.");
             string? preferredHost;
             try { preferredHost = HostAddressOverride.Normalize(hostAddressOverride); }
             catch (FormatException error) { StepFail("Host address", error.Message); throw; }
@@ -1042,7 +1066,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
                 else if (NewestGame() is { } running)
                     StepFail(Fifa20OnlineManager.PathStep,
                         $"The host in this code is this PC ({own}) and FIFA 21 is already running here (PID {running.Id}), but no other " +
-                        "Anti Revival launcher on this PC is hosting it. Close that FIFA 21, or host from one launcher and join from a second one.");
+                        "Anti Grind launcher on this PC is hosting it. Close that FIFA 21, or host from one launcher and join from a second one.");
             }
             string chosen = "";
             var tried = new List<string>();
@@ -1387,7 +1411,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         // Games another launcher runs are never this launcher's to check, patch or follow.
         foreignGames = [];
         if (NewestGame() is { } stray)
-            StepFail("FIFA 21", $"FIFA 21 (PID {stray.Id}) is already running and no other Anti Revival launcher owns it. Close it so it starts with the online routing, then press the button again.");
+            StepFail("FIFA 21", $"FIFA 21 (PID {stray.Id}) is already running and no other Anti Grind launcher owns it. Close it so it starts with the online routing, then press the button again.");
         foreignGames = Process.GetProcessesByName("FIFA21").Concat(Process.GetProcessesByName("FIFA21_Trial")).Select(p => p.Id).ToHashSet();
         if (foreignGames.Count > 0) Log($"Other launchers' FIFA 21 games left alone: PID {string.Join(", ", foreignGames)}.");
         if (!File.Exists(AuthBridgeExe) || !File.Exists(Path.Combine(TrustRoot, "gos2015-original-modulus.bin")))
@@ -1440,7 +1464,7 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
         int target = 0, handovers = 0;
         while (true)
         {
-            Step("Trust patch", null, "applying the Anti Revival trust patch to the running game (memory only)");
+            Step("Trust patch", null, "applying the Anti Grind trust patch to the running game (memory only)");
             var patch = await TrustPatchUntilReadyAsync(trustAnchors, target);
             if (patch is not { } done || !TrustPatched(done.Output))
             {
@@ -1541,11 +1565,11 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             string? owner = await router.ExistingMappingClientAsync(mapping);
             if (owner is { Length: > 0 } && owner != router.LocalAddress.ToString() && await router.RemoveStaleMappingAsync(mapping, owner, TcpServices[0].Port))
             {
-                Log($"Removed a stale Anti Revival router mapping {mapping.Protocol} {mapping.Port} that pointed at {owner} (no host answers there).");
+                Log($"Removed a stale Anti Grind router mapping {mapping.Protocol} {mapping.Port} that pointed at {owner} (no host answers there).");
                 owner = null;
             }
             if (owner is { Length: > 0 } && owner != router.LocalAddress.ToString())
-                return $"{mapping.Protocol} {mapping.Port} is already forwarded to {owner}; Anti Revival left it alone.";
+                return $"{mapping.Protocol} {mapping.Port} is already forwarded to {owner}; Anti Grind left it alone.";
             if (owner == router.LocalAddress.ToString()) return null;
             try
             {

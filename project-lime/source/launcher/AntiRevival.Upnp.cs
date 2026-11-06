@@ -192,7 +192,7 @@ internal sealed class UpnpGateway
     }
 
     /// <summary>
-    /// Removes an Anti Revival mapping that points at another LAN address where no host answers any more (TCP
+    /// Removes an Anti Grind mapping that points at another LAN address where no host answers any more (TCP
     /// <paramref name="hostTcpPort"/>): mappings never expire, so a session that ended in a crash leaves them pointing at
     /// the PC's old DHCP address and every later Host & Play was refused. Returns true when it was removed. Mappings made
     /// by other programs, or by a live host elsewhere on the LAN, are left alone.

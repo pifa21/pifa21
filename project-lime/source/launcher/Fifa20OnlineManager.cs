@@ -385,7 +385,7 @@ internal sealed class Fifa20OnlineManager : IDisposable
     /// ZeroTier networks; LAN drops those and tries the same-LAN address first, then public/relay addresses.
     /// </summary>
     /// <summary>The name of the "can this PC reach the server" step (the VPS launcher has no host, only the server).</summary>
-    internal static string PathStep => VpsEdition.Enabled ? "Anti Revival server" : "Path to host";
+    internal static string PathStep => VpsEdition.Enabled ? "Anti Grind server" : "Path to host";
 
     public static List<string> AddressesForMode(IEnumerable<string> hosts, NetworkMode mode, string? preferredHost = null)
     {
@@ -641,13 +641,13 @@ internal sealed class Fifa20OnlineManager : IDisposable
         (int code, string output) = await RunPowerShellAsync(script, TimeSpan.FromSeconds(30));
         if (code != 0) return (false, "Could not read Windows Firewall rules: " + output.Trim());
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Revival inbound rules exist yet.");
+        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Grind inbound rules exist yet.");
         // "Any" rules also cover LAN guests; LocalSubnet rules do not cover internet guests.
         bool ok = lines.Length >= 3 && lines.All(line => line.Contains("|True|", StringComparison.Ordinal) && line.Contains("v2", StringComparison.Ordinal))
                   && lines.All(line => line.Contains("scope=Any", StringComparison.Ordinal));   // older LocalSubnet rules are replaced
         return ok
             ? (true, $"Inbound TCP {BridgePort}, UDP {QosUdpPort} and UDP {RelayPortStart}-{RelayPortEnd} allowed ({(lines[0].Contains("scope=Any") ? "from any address" : "from your local network only")}).")
-            : (false, $"The Anti Revival rules are missing, disabled or too narrow for this session ({scope} needed).");
+            : (false, $"The Anti Grind rules are missing, disabled or too narrow for this session ({scope} needed).");
     }
 
     public string DescribeFirewallChange(bool internet) =>
@@ -676,8 +676,8 @@ internal sealed class Fifa20OnlineManager : IDisposable
     public async Task<string> RemoveFirewallAsync()
     {
         int code = await RunElevatedPowerShellAsync($"Remove-NetFirewallRule -Group '{FirewallGroup}' -ErrorAction SilentlyContinue; exit 0");
-        Log(code == 0 ? "Anti Revival firewall rules removed." : $"Firewall rule removal failed (exit {code}).");
-        return code == 0 ? "Anti Revival firewall rules removed." : $"Windows did not remove the rules (exit {code}).";
+        Log(code == 0 ? "Anti Grind firewall rules removed." : $"Firewall rule removal failed (exit {code}).");
+        return code == 0 ? "Anti Grind firewall rules removed." : $"Windows did not remove the rules (exit {code}).";
     }
 
     // ------------------------------------------------------------------ guest
@@ -1204,11 +1204,11 @@ internal sealed class Fifa20OnlineManager : IDisposable
             string? owner = await router.ExistingMappingClientAsync(mapping);
             if (owner is { Length: > 0 } && owner != router.LocalAddress.ToString() && await router.RemoveStaleMappingAsync(mapping, owner, BridgePort))
             {
-                Log($"Removed a stale Anti Revival router mapping {mapping.Protocol} {mapping.Port} that pointed at {owner} (no host answers there).");
+                Log($"Removed a stale Anti Grind router mapping {mapping.Protocol} {mapping.Port} that pointed at {owner} (no host answers there).");
                 owner = null;
             }
             if (owner is { Length: > 0 } && owner != router.LocalAddress.ToString())
-                return $"{mapping.Protocol} {mapping.Port} is already forwarded to {owner} on the router; Anti Revival left that mapping alone.";
+                return $"{mapping.Protocol} {mapping.Port} is already forwarded to {owner} on the router; Anti Grind left that mapping alone.";
             if (owner != router.LocalAddress.ToString())
             {
                 try
@@ -1617,7 +1617,7 @@ internal sealed class Fifa20OnlineManager : IDisposable
                     (int _, string output) = await RunOriginalScriptAsync(patchScript, id, "\n");
                     AppendLog(trustLog, output);
                     if (output.Contains("OpenProcess failed", StringComparison.Ordinal))
-                        Fail("Trust patch", "Windows did not let Anti Revival open FIFA20.exe to apply the trust patch. Start Anti Revival with \"Run as administrator\" and try again.");
+                        Fail("Trust patch", "Windows did not let Anti Grind open FIFA20.exe to apply the trust patch. Start Anti Grind with \"Run as administrator\" and try again.");
                     if (!output.Contains("[SUCCESS] Patched", StringComparison.Ordinal)) continue;
 
                     (int guardExit, string guard) = await RunOriginalScriptAsync(guardScript, id, null);
@@ -1814,7 +1814,7 @@ internal sealed class Fifa20OnlineManager : IDisposable
         await StopNetworkAsync();
         string? problem = await HostsRouting.Fifa20.RemoveAsync();
         StartSteps("");
-        Log(problem ?? HostsRouting.Fifa20.LastKeptReason ?? "Stopped; Anti Revival hosts entries removed.");
+        Log(problem ?? HostsRouting.Fifa20.LastKeptReason ?? "Stopped; Anti Grind hosts entries removed.");
         return problem ?? "Stopped. Services are shut down and the hosts file is restored.";
     }
 

@@ -66,6 +66,17 @@ def ssh(command, bind):
     return run(["ssh", *ssh_args(bind), HOST, command])
 
 
+def send(local, dest, bind):
+    """Gets a local file to the VPS through a temporary asset on the GitHub release (the owner's direct uplink to the VPS is
+    very slow); the VPS downloads it by a short-lived signed link and checks its SHA-256. The asset is deleted after."""
+    import publish_launcher_update as pub     # its helpers; imported here because it imports this module
+    try:
+        pub.fetch_on_vps(pub.github_signed_url(local), dest, pub.sha256(local), bind)
+    finally:
+        subprocess.run(["gh", "release", "delete-asset", "launcher", Path(local).name.replace(" ", "."), "--repo", pub.REPO, "--yes"],
+                       capture_output=True)
+
+
 def build():
     out = Path(tempfile.mkdtemp(prefix="ar21-linux-"))
     log("Building the Linux server…")
@@ -133,8 +144,8 @@ def main():
     ssh("sudo /usr/local/sbin/antirevival-backup", bind)
     log(f"Uploading {'the server and ' if binary else ''}{count} card data files…")
     if binary:
-        run(["scp", *ssh_args(bind), "-q", str(binary), f"{HOST}:/tmp/{BINARY}"])
-    run(["scp", *ssh_args(bind), "-q", str(bundle), f"{HOST}:/tmp/ar21-data.tar"])
+        send(binary, f"/tmp/{BINARY}", bind)
+    send(bundle, "/tmp/ar21-data.tar", bind)
     install = []
     if binary:
         install += [f"sudo install -m 755 -o root -g root /tmp/{BINARY} /opt/antirevival/fifa21/bin/{BINARY}",

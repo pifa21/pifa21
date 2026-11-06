@@ -209,6 +209,27 @@ public static class Remote
         return json;
     }
 
+    /// <summary>
+    /// The Anti Grind hub's admin API on the VPS (deploy/linux/install-hub.sh: <c>antigrind-hub admin METHOD PATH</c>, its token
+    /// stays on the VPS). The body goes through stdin, never the command line.
+    /// </summary>
+    public static async Task<JsonObject> HubAsync(string method, string path, JsonObject? body = null)
+    {
+        if (!System.Text.RegularExpressions.Regex.IsMatch(path, "^/admin/[A-Za-z0-9/_?=&-]*$")) throw new ArgumentException("bad hub path", nameof(path));
+        var output = await RunAsync($"sudo /usr/local/sbin/antigrind-hub admin {method} '{path}'", body?.ToJsonString() ?? "");
+        var json = JsonNode.Parse(output.Trim().Split('\n')[^1]) as JsonObject ?? throw new InvalidOperationException("The hub gave no answer.");
+        if (json["error"] is JsonNode error) throw new InvalidOperationException(error.ToString());
+        return json;
+    }
+
+    /// <summary>Sets one hub setting on the VPS (a secret travels through stdin only) and restarts the hub.</summary>
+    public static async Task HubSetAsync(string name, string value, bool secret)
+    {
+        var output = secret ? await RunAsync($"sudo /usr/local/sbin/antigrind-hub set-secret {name}", value)
+                            : await RunAsync($"sudo /usr/local/sbin/antigrind-hub set {name} '{value.Replace("'", "")}'");
+        if (!output.Contains("\"ok\": true")) throw new InvalidOperationException(output.Trim());
+    }
+
     /// <summary>Forwards a loopback port of the VPS (an Admin Panel) to this PC while the app runs.</summary>
     public static async Task<bool> TunnelAsync(int port)
     {

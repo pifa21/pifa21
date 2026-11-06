@@ -23,11 +23,11 @@ internal static class HostFirewall
         (int code, string output) = await PowerShell.RunAsync(script, TimeSpan.FromSeconds(30));
         if (code != 0) return (false, "Could not read Windows Firewall rules: " + output.Trim());
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Revival inbound rules exist yet.");
+        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Grind inbound rules exist yet.");
         bool ok = lines.Length >= expectedRules && lines.All(line => line.Contains("|True|", StringComparison.Ordinal) && line.Contains(address, StringComparison.Ordinal));
         return ok
             ? (true, $"{lines.Length} inbound rules allow the host ports on {address} from its network only.")
-            : (false, $"{lines.Length} Anti Revival rules exist, but they are for a different address, incomplete or disabled. Apply them again for {address}.");
+            : (false, $"{lines.Length} Anti Grind rules exist, but they are for a different address, incomplete or disabled. Apply them again for {address}.");
     }
 
     public static string Describe(string group, HostAddressOption address, IEnumerable<Rule> rules) =>
@@ -56,11 +56,11 @@ internal static class HostFirewall
         (int code, string output) = await PowerShell.RunAsync(script, TimeSpan.FromSeconds(30));
         if (code != 0) return (false, "Could not read Windows Firewall rules: " + output.Trim());
         string[] lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Revival inbound rules exist yet.");
+        if (lines.Length == 0 || lines[0] == "NONE") return (false, "No Anti Grind inbound rules exist yet.");
         bool any = lines.All(l => l.Contains("scope=Any", StringComparison.Ordinal)), subnet = lines.All(l => l.Contains("scope=LocalSubnet", StringComparison.Ordinal));
         bool ok = lines.All(l => l.Contains("|True|", StringComparison.Ordinal)) && (any || (!internet && subnet));
         return ok ? (true, $"{lines.Length} inbound rules in place ({(any ? "from any address" : "from your local network only")}).")
-                  : (false, "The Anti Revival rules are missing, disabled or too narrow for this session.");
+                  : (false, "The Anti Grind rules are missing, disabled or too narrow for this session.");
     }
 
     public static string DescribeScoped(string group, IEnumerable<Rule> rules, bool internet) =>

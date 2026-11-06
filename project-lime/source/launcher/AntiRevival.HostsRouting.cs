@@ -63,7 +63,7 @@ internal sealed class HostsRouting
         catch (IOException) { return false; }
     }
 
-    /// <summary>Entries not made by Anti Revival that send one of the names to another address.</summary>
+    /// <summary>Entries not made by Anti Grind that send one of the names to another address.</summary>
     public List<string> Conflicts()
     {
         try
@@ -87,7 +87,7 @@ internal sealed class HostsRouting
         if (IsInstalled()) return null;
         List<string> conflicts = Conflicts();
         if (conflicts.Count > 0)
-            return "The hosts file already sends FIFA to another server, so Anti Revival did not change it:\n  " +
+            return "The hosts file already sends FIFA to another server, so Anti Grind did not change it:\n  " +
                    string.Join("\n  ", conflicts) + "\nRemove or comment out those lines (or close the other FIFA launcher), then try again.";
         string script = "$ErrorActionPreference='Stop'; $p = Join-Path $env:WINDIR 'System32\\drivers\\etc\\hosts'; " +
                         "$lines = [System.Collections.Generic.List[string]]([IO.File]::ReadAllLines($p)); $added = 0; " +
@@ -102,7 +102,7 @@ internal sealed class HostsRouting
         return IsInstalled() ? null : "The hosts entries were written but are not effective (antivirus or another tool may have reverted them).";
     }
 
-    /// <summary>Removes only Anti Revival's marked lines (one UAC prompt). Returns null on success.</summary>
+    /// <summary>Removes only Anti Grind's marked lines (one UAC prompt). Returns null on success.</summary>
     public async Task<string?> RemoveAsync()
     {
         InstanceRegistry.Current.Release(Resource);
@@ -110,7 +110,7 @@ internal sealed class HostsRouting
         if (InstanceRegistry.Current.OtherHolder(Resource) is { } other)
         {
             // Another launcher on this PC (a host or a same-PC guest) still has a game that needs these entries.
-            LastKeptReason = $"The hosts entries were kept: another Anti Revival launcher on this PC (launcher {other.Split('-')[0]}) is still using them.";
+            LastKeptReason = $"The hosts entries were kept: another Anti Grind launcher on this PC (launcher {other.Split('-')[0]}) is still using them.";
             return null;
         }
         if (!HasOurLines()) return null;
@@ -118,7 +118,7 @@ internal sealed class HostsRouting
                         $"$kept = [IO.File]::ReadAllLines($p) | Where-Object {{ -not $_.TrimEnd().EndsWith('{Marker}') }}; " +
                         "[IO.File]::WriteAllText($p, (($kept -join \"`r`n\") + \"`r`n\"), [Text.Encoding]::ASCII); ipconfig /flushdns | Out-Null; exit 0";
         int code = await PowerShell.RunElevatedAsync(script);
-        if (code == 1223) return "Windows administrator approval was declined; the Anti Revival hosts entries are still present. Use Stop again to remove them.";
+        if (code == 1223) return "Windows administrator approval was declined; the Anti Grind hosts entries are still present. Use Stop again to remove them.";
         return code == 0 && !HasOurLines() ? null : $"Windows could not restore the hosts file (exit {code}).";
     }
 }

@@ -26,6 +26,7 @@
     <Compile Include="..\launcher\Fifa20HostNetworkPlan.cs" Link="Launcher\Fifa20HostNetworkPlan.cs" />
     <Compile Include="..\launcher\Fifa21RelayPortPlan.cs" Link="Launcher\Fifa21RelayPortPlan.cs" />
     <Compile Include="..\launcher\AntiRevival.AppPaths.cs" Link="Launcher\AntiRevival.AppPaths.cs" />
+    <Compile Include="..\launcher\AntiRevival.Hub.cs" Link="Launcher\AntiRevival.Hub.cs" />
     <Compile Include="..\launcher\AntiRevival.AccountProfiles.cs" Link="Launcher\AntiRevival.AccountProfiles.cs" />
     <Compile Include="..\launcher\AntiRevival.RuntimeCompatibility.cs" Link="Launcher\AntiRevival.RuntimeCompatibility.cs" />
   </ItemGroup>

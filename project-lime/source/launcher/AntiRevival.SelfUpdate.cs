@@ -61,7 +61,7 @@ internal static class SelfUpdate
                 return false;
             }
             string staged = exe + ".download";
-            progress.Report($"Updating Anti Revival to {version}…|0");
+            progress.Report($"Updating Anti Grind to {version}…|0");
             using (HttpClient big = new() { Timeout = TimeSpan.FromMinutes(30) })
             using (HttpResponseMessage response = await big.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead))
             {
@@ -77,7 +77,7 @@ internal static class SelfUpdate
                     await target.WriteAsync(buffer.AsMemory(0, read));
                     done += read;
                     int percent = total > 0 ? (int)(100 * done / total) : 0;
-                    if (percent != lastPercent) progress.Report($"Updating Anti Revival to {version}…|{lastPercent = percent}");
+                    if (percent != lastPercent) progress.Report($"Updating Anti Grind to {version}…|{lastPercent = percent}");
                 }
             }
             if (!string.Equals(await HashAsync(staged), sha256, StringComparison.OrdinalIgnoreCase))
@@ -153,7 +153,7 @@ internal static class SelfUpdate
         var missing = entries.Where(e => !local.ContainsKey(e.Sha256)).ToList();
         long total = Math.Max(1, missing.Sum(e => e.Length)), done = 0;
         SingleFileBootstrap.Log($"Update {version}: {entries.Count} files, {missing.Count} to download ({missing.Sum(e => e.Length) / 1048576.0:0.0} MB), the rest already on this PC.");
-        progress.Report($"Updating Anti Revival to {version}…|0");
+        progress.Report($"Updating Anti Grind to {version}…|0");
 
         string staging = Path.Combine(RuntimeStore.ComponentsRoot, ".staging-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(staging);
@@ -179,7 +179,7 @@ internal static class SelfUpdate
                 if (new FileInfo(target).Length != entry.Length || !string.Equals(Hash(target), entry.Sha256, StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException($"An update file failed its check: {entry.Path}");
                 done += entry.Length;
-                progress.Report($"Updating Anti Revival to {version}…|{100 * done / total}");
+                progress.Report($"Updating Anti Grind to {version}…|{100 * done / total}");
             }
             await File.WriteAllTextAsync(Path.Combine(staging, RuntimeStore.CompleteName), name);
             if (Directory.Exists(destination)) Directory.Move(destination, Path.Combine(RuntimeStore.ComponentsRoot, ".invalid-" + Guid.NewGuid().ToString("N")));
@@ -206,7 +206,7 @@ internal static class SelfUpdate
             return false;
         try
         {
-            progress.Report($"Updating your Anti Revival launcher to {bundled}…");
+            progress.Report($"Updating your Anti Grind launcher to {bundled}…");
             string staged = recorded + ".download";
             await using (FileStream source = File.OpenRead(exe))
             await using (FileStream target = File.Create(staged))

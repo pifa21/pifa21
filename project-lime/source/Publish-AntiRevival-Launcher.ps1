@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-  Builds the Anti Revival launcher: one self-contained exe that plays on the Anti Revival VPS. There is no updater:
+  Builds the Anti Grind launcher: one self-contained exe that plays on the Anti Grind VPS. There is no updater:
   players download the new launcher from the GitHub release.
 .EXAMPLE
   .\Publish-AntiRevival-Launcher.ps1 -Version 4.0.0 -ReplaceExisting
@@ -34,7 +34,7 @@ $payloadRoot = Join-Path $tempRoot 'payload'
 $publishRoot = Join-Path $tempRoot 'publish'
 # Relative paths are relative to the PowerShell location (not .NET's current directory).
 $resolvedOutput = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
-$releaseName = 'Anti Revival Launcher.exe'
+$releaseName = 'Anti Grind Launcher.exe'
 # Must match RuntimeStore.StubApi in the launcher exe; raise both only when the exe/app-library contract changes.
 $stubApi = 1
 

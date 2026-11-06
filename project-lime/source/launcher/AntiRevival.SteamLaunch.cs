@@ -7,7 +7,7 @@ namespace AntiRevival.Launcher;
 
 /// <summary>
 /// "Launch via Steam", adapted from the Odyssey 20 launcher (Services/SteamLauncher.cs). Steam starts the game, so the
-/// overlay, controller configuration and playtime work; Anti Revival then patches and observes the running game exactly as
+/// overlay, controller configuration and playtime work; Anti Grind then patches and observes the running game exactly as
 /// after a direct launch.
 /// <list type="bullet">
 /// <item>FIFA 20 was never sold on Steam: it is started through its Non-Steam Game shortcut (userdata\&lt;account&gt;\config\

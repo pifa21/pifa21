@@ -5,7 +5,7 @@ using System.Text.Json.Nodes;
 namespace AntiRevival.Launcher;
 
 /// <summary>
-/// Asks the Anti Revival server which launcher version is current (<c>http://&lt;VPS&gt;/launcher/latest.json</c>:
+/// Asks the Anti Grind server which launcher version is current (<c>http://&lt;VPS&gt;/launcher/latest.json</c>:
 /// <c>{version, download, notes}</c>, served by deploy/linux/install-downloads.sh). The launcher never updates itself:
 /// it tells the player to download and install the new one.
 /// </summary>

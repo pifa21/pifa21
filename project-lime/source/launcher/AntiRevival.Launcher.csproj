@@ -11,10 +11,10 @@
     <EnableDefaultPageItems>false</EnableDefaultPageItems>
     <EnableDefaultItems>false</EnableDefaultItems>
     <AssemblyName>AntiRevival-Launcher</AssemblyName>
-    <AssemblyTitle>Anti Revival Launcher</AssemblyTitle>
-    <Product>Anti Revival Launcher</Product>
-    <Company>Anti Revival</Company>
-    <Description>Anti Revival launcher: FIFA 21 and FIFA 20 Ultimate Team on the Anti Revival server.</Description>
+    <AssemblyTitle>Anti Grind Launcher</AssemblyTitle>
+    <Product>Anti Grind Launcher</Product>
+    <Company>Anti Grind</Company>
+    <Description>Anti Grind launcher: FIFA 21 and FIFA 20 Ultimate Team on the Anti Grind server.</Description>
     <RootNamespace>AntiRevival.Launcher</RootNamespace>
     <ApplicationIcon>AntiRevival.ico</ApplicationIcon>
     <PublishSingleFile>true</PublishSingleFile>
