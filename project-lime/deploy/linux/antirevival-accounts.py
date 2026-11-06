@@ -6,6 +6,7 @@ Installed as /usr/local/sbin/antirevival-accounts (run with sudo). Every command
     list                         both games: accounts, clubs, last session, sessions count
     launches [--days 7]          launcher starts (latest.json / accounts.json fetches) with the account that IP last played
     rename21 CLUB_ID NEW_NAME    a FIFA 21 club now belongs to the account NEW_NAME (its club, items and coins move with it)
+    delete21-except A,B,...      every club except these accounts' is detached as delete21 does (one backup, one restart)
     delete21 CLUB_ID             detaches a FIFA 21 club from its account (kept, restorable with rename21); the name starts fresh
     rename20 ACCOUNT_ID NEW      FIFA 20: new user name and persona name
     delete20 ACCOUNT_ID          FIFA 20: account disabled and signed out (restore20 enables it again)
@@ -170,7 +171,7 @@ def cards():
 
 
 # ---- FIFA 21 changes
-def fifa21_change(club_id, target_name, display):
+def fifa21_change(club_id, target_name, display, managed=True):
     club = sql(DB21, "SELECT id, persona_id, display_name FROM ultimateteam.clubs WHERE id = :'p0'::bigint", club_id)
     if not club:
         raise SystemExit(json.dumps({"ok": False, "error": f"No FIFA 21 club {club_id}."}))
@@ -182,8 +183,9 @@ def fifa21_change(club_id, target_name, display):
     names = read_json(NAMES, {})
     old_identity = next((i for i in names if ids_of(i)[0] == club["persona_id"]), None)
     old_name = names.get(old_identity) if old_identity else None
-    backup()
-    if not TEST:
+    if managed:
+        backup()
+    if managed and not TEST:
         subprocess.run(["systemctl", "stop", "ar21-server"], check=True)
     try:
         sql(DB21, """BEGIN;
@@ -202,7 +204,7 @@ def fifa21_change(club_id, target_name, display):
         write_json(NAMES, names)
         write_json(TEAMS, teams)
     finally:
-        if not TEST:
+        if managed and not TEST:
             subprocess.run(["systemctl", "start", "ar21-server"], check=True)
     return old_name
 
@@ -220,13 +222,32 @@ def rename21(club_id, new):
     return {"ok": True, "club": int(club_id), "from": old, "to": new}
 
 
-def delete21(club_id):
+def delete21(club_id, managed=True):
     hidden = f"~deleted~{club_id}~{int(time.time())}"
     old = fifa21_change(club_id, hidden, "~deleted~ " + (sql(DB21, "SELECT coalesce(display_name,'') AS d FROM ultimateteam.clubs "
-                                                              "WHERE id = :'p0'::bigint", club_id) or [{"d": ""}])[0]["d"])
+                                                              "WHERE id = :'p0'::bigint", club_id) or [{"d": ""}])[0]["d"], managed)
     if old:
         write_json(LAUNCHER_ACCOUNTS, [a for a in read_json(LAUNCHER_ACCOUNTS, []) if a.lower() != old.lower()])
     return {"ok": True, "club": int(club_id), "deleted": old}
+
+
+def delete21_except(keep_names):
+    """Every FIFA 21 club except the named accounts' is detached like delete21 (kept, restorable with rename21): one backup
+    and one server restart for all of them."""
+    keep = {ids_of(identity_of(n))[0] for n in keep_names}
+    clubs = [c for c in sql(DB21, "SELECT id, persona_id, coalesce(display_name, '') AS d FROM ultimateteam.clubs ORDER BY id")
+             if c["persona_id"] not in keep and not c["d"].startswith("~deleted~")]
+    backup()
+    if not TEST:
+        subprocess.run(["systemctl", "stop", "ar21-server"], check=True)
+    done = []
+    try:
+        for c in clubs:
+            done.append({"club": c["id"], "was": c["d"], "deleted": delete21(c["id"], managed=False)["deleted"]})
+    finally:
+        if not TEST:
+            subprocess.run(["systemctl", "start", "ar21-server"], check=True)
+    return {"ok": True, "kept": sorted(keep_names), "deleted": done}
 
 
 # ---- FIFA 20 changes
@@ -248,6 +269,11 @@ def main(argv):
         result = launches(int(argv[argv.index("--days") + 1]) if "--days" in argv else 7)
     elif command == "rename21" and len(argv) == 4 and argv[2].isdigit():
         result = rename21(argv[2], argv[3])
+    elif command == "delete21-except" and len(argv) == 3:
+        names = [n for n in argv[2].split(",") if ACCOUNT.fullmatch(n)]
+        if not names:
+            raise SystemExit(json.dumps({"ok": False, "error": "name the accounts to keep"}))
+        result = delete21_except(names)
     elif command == "delete21" and len(argv) == 3 and argv[2].isdigit():
         result = delete21(argv[2])
     elif command in ("launcher-add", "launcher-remove") and len(argv) == 3:

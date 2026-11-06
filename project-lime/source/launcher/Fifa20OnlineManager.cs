@@ -189,8 +189,6 @@ internal sealed class Fifa20OnlineManager : IDisposable
     }
 
     /// <summary>FIFA 20 account names for Host &amp; Play and Join &amp; Play (saved in FIFA 20's settings).</summary>
-    public AccountProfiles Accounts => accounts ??= new AccountProfiles(LoadSettings, SaveSettings);
-    private AccountProfiles? accounts;
 
     public JsonObject LoadSettings()
     {
@@ -1487,7 +1485,6 @@ internal sealed class Fifa20OnlineManager : IDisposable
             // The account is what the host's server signed in, not what the launcher shows.
             if (!string.Equals(SignedInName, target.Account, StringComparison.OrdinalIgnoreCase))
                 Fail("Account", $"The host signed this PC in as '{SignedInName}' instead of '{target.Account}'.");
-            Accounts.Remember(role == OnlineRole.Host, target.Account!);
             Step("Account", true, $"'{target.Account}' (persona {GuestIdentity}), confirmed by the host");
         }
         else if (role == OnlineRole.Guest)

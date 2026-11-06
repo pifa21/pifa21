@@ -28,9 +28,22 @@ Only the owner can do this (it needs your Discord login):
 ### Anti Revival Tools → Discord & players
 - **Set client secret** (and optionally bot token, server id, invite link). Each goes to the VPS over SSH through stdin,
   is written to `hub.env`, and the hub restarts. The page only ever shows "set (hidden)".
+- **Account links**: the Discord account is the only identity (no usernames, no account picker). The existing accounts
+  are linked by Discord username and applied at every sign-in:
+
+  | Discord username | Account |
+  |---|---|
+  | `kev___1` | kevin |
+  | `yellowbelly98` | Cesar |
+  | `kxyn.` | kxyn |
+  | `dz.p` | Lime |
+  | `rageed_goat` | Rageed |
+
+  Anyone else gets a new account named after their Discord username. *Edit links* adds more.
 - **Players**: everyone who signed in. **Link account** moves a game account (and its clubs in both games) to that
-  Discord user. Existing players: their first sign-in keeps the account their PC played last, unless another Discord
-  account already has it; otherwise they get a new account named after their Discord username, and you link the right one.
+  Discord user.
+- Every other old account was removed (FIFA 21 clubs detached with a backup first; restorable with
+  `antirevival-accounts rename21`).
 - **Block** signs a Discord user out and refuses their sign-in. **Test notification** sends them a sound notification.
 
 ### Server (already done by the installer; for a new VPS)
@@ -93,7 +106,7 @@ replace; friends play through the server's Friendlies pairing instead.
 
 ## 4. Players: setup
 1. Install / update the launcher (it updates itself; new players download `http://20.217.82.57/launcher/Anti-Grind-Launcher.exe`).
-2. Open it → **Sign in with Discord** → approve in the browser → back in the launcher. Signing in again is only needed
+2. Open it → **Sign in with Discord** (required: there is no other sign-in) → approve in the browser → back in the launcher. Signing in again is only needed
    after *Sign out* or a block.
 3. Home shows your Discord profile, status, coins and record in both games, your next tournament match, friends and
    notifications; it refreshes every 20 seconds. Matches shows your matches against other players.

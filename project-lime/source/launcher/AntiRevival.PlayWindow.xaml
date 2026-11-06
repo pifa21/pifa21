@@ -6,7 +6,7 @@
         Width="900" Height="620" MinWidth="760" MinHeight="540"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanMinimize"
-        Background="{DynamicResource PageBackground}" Foreground="{DynamicResource PrimaryText}" FontFamily="Segoe UI"
+        Background="{DynamicResource PageBackground}" Foreground="{DynamicResource PrimaryText}" FontFamily="{StaticResource TextFont}"
         Closing="Window_Closing" MouseLeftButtonDown="Window_MouseLeftButtonDown">
   <WindowChrome.WindowChrome>
     <WindowChrome CaptionHeight="0" ResizeBorderThickness="0" CornerRadius="0" GlassFrameThickness="0" />
@@ -79,7 +79,7 @@
   </Window.Resources>
 
   <Grid>
-    <Grid.RowDefinitions><RowDefinition Height="56" /><RowDefinition Height="*" /></Grid.RowDefinitions>
+    <Grid.RowDefinitions><RowDefinition Height="56" /><RowDefinition Height="*" /><RowDefinition Height="30" /></Grid.RowDefinitions>
     <Grid.ColumnDefinitions><ColumnDefinition Width="190" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
 
     <!-- Top bar: logo, game switch, window buttons -->
@@ -90,7 +90,7 @@
           <TextBlock Text="ANTI GRIND" FontWeight="Black" FontSize="14" Margin="10,0,0,0" VerticalAlignment="Center" />
           <TextBlock x:Name="VersionText" FontSize="11" Foreground="{DynamicResource SecondaryText}" Margin="8,2,0,0" VerticalAlignment="Center" />
         </StackPanel>
-        <Border HorizontalAlignment="Center" VerticalAlignment="Center" Padding="3" CornerRadius="10" Background="{DynamicResource PanelBackground}"
+        <Border x:Name="GameSwitch" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="3" CornerRadius="10" Background="{DynamicResource PanelBackground}"
                 BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="1">
           <StackPanel Orientation="Horizontal">
             <RadioButton x:Name="Fifa21Radio" Style="{StaticResource GameSwitchStyle}" GroupName="Game" Content="FIFA 21" Checked="Game_Checked" />
@@ -138,31 +138,63 @@
       </DockPanel>
     </Border>
 
+<!-- Welcome / sign-in (first start and whenever signed out): the Discord account is the player's identity. -->
     <Grid x:Name="SignInOverlay" Grid.Row="1" Grid.ColumnSpan="2" Panel.ZIndex="10" Visibility="Collapsed" Background="{DynamicResource PageBackground}">
-      <Border Width="420" VerticalAlignment="Center" HorizontalAlignment="Center" Style="{StaticResource CardBorderStyle}" Padding="34,30">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="5*" /><ColumnDefinition Width="6*" /></Grid.ColumnDefinitions>
+      <Border ClipToBounds="True" BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="0,0,1,0">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="#FF15101F" Offset="0" />
+            <GradientStop Color="#FF0B0B0E" Offset="1" />
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid>
+          <Image Source="pack://application:,,,/AntiRevival.Launcher.App;component/assets/AntiRevivalLogo.png" Width="72" Height="72"
+                 HorizontalAlignment="Left" VerticalAlignment="Top" Margin="36,32,0,0" />
+          <Canvas VerticalAlignment="Center" Height="230" Margin="0,10,0,0">
+            <Border Canvas.Left="-30" Canvas.Top="20" Width="250" Height="140" CornerRadius="12" ClipToBounds="True">
+              <Border.RenderTransform><RotateTransform Angle="-7" /></Border.RenderTransform>
+              <Border.Background><ImageBrush ImageSource="pack://application:,,,/AntiRevival.Launcher.App;component/assets/FIFA20Tile.jpg" Stretch="UniformToFill" /></Border.Background>
+            </Border>
+            <Border Canvas.Left="150" Canvas.Top="70" Width="270" Height="150" CornerRadius="12" ClipToBounds="True" BorderBrush="#FF0B0B0E" BorderThickness="3">
+              <Border.RenderTransform><RotateTransform Angle="-7" /></Border.RenderTransform>
+              <Border.Background><ImageBrush ImageSource="pack://application:,,,/AntiRevival.Launcher.App;component/assets/FIFA21Tile.jpg" Stretch="UniformToFill" /></Border.Background>
+            </Border>
+          </Canvas>
+          <TextBlock VerticalAlignment="Bottom" Margin="36,0,36,30" FontSize="13" LineHeight="20" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}"
+                     Text="One Discord sign-in for FIFA 20 and FIFA 21: your clubs, your friends and every tournament." />
+        </Grid>
+      </Border>
+      <Grid Grid.Column="1" Margin="44,40,40,30">
+        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
         <StackPanel>
-          <Image Source="pack://application:,,,/AntiRevival.Launcher.App;component/assets/AntiRevivalLogo.png" Width="84" Height="84" />
-          <TextBlock Text="ANTI GRIND" FontSize="22" FontWeight="Black" HorizontalAlignment="Center" Margin="0,14,0,0" />
-          <TextBlock Text="Sign in with your Discord account. It is your Anti Grind identity in both games: your clubs, friends and tournaments."
-                     FontSize="12.5" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,8,0,22" />
-          <Button x:Name="SignInButton" Height="48" Cursor="Hand" Click="SignInButton_Click" Foreground="White" FontSize="14" FontWeight="Bold">
+          <TextBlock x:Name="SignInEyebrow" Text="WELCOME TO ANTI GRIND" Style="{StaticResource EyebrowTextStyle}" />
+          <TextBlock Text="Sign in to play" FontFamily="{StaticResource DisplayFont}" FontSize="36" FontWeight="SemiBold" Margin="0,10,0,0" />
+          <TextBlock FontSize="14" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource SecondaryText}" Margin="0,14,0,0" MaxWidth="440" HorizontalAlignment="Left"
+                     Text="Anti Grind runs on your Discord account. Connect it once: it is your identity in both games, with your club, your friends and your tournaments. This PC stays signed in." />
+          <StackPanel Orientation="Horizontal" Margin="0,28,0,0">
+            <Ellipse x:Name="SignInDot" Width="8" Height="8" Fill="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+            <TextBlock x:Name="SignInStatus" FontSize="13" Margin="12,0,0,0" TextWrapping="Wrap" MaxWidth="420" VerticalAlignment="Center" Text="Ready." />
+          </StackPanel>
+        </StackPanel>
+        <Grid Grid.Row="2">
+          <Button Style="{StaticResource SecondaryActionButtonStyle}" Content="Exit" Width="96" Height="46" HorizontalAlignment="Left" Click="CloseButton_Click" />
+          <Button x:Name="SignInButton" Height="46" MinWidth="240" HorizontalAlignment="Right" Cursor="Hand" Click="SignInButton_Click" Foreground="White" FontSize="14" FontWeight="SemiBold">
             <Button.Template>
               <ControlTemplate TargetType="Button">
-                <Border x:Name="B" Background="#FF5865F2" CornerRadius="10">
+                <Border x:Name="B" Background="#FF5865F2" CornerRadius="8" Padding="22,0">
                   <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <ControlTemplate.Triggers>
                   <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="Background" Value="#FF4752C4" /></Trigger>
-                  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.6" /></Trigger>
+                  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.5" /></Trigger>
                 </ControlTemplate.Triggers>
               </ControlTemplate>
             </Button.Template>
-            <TextBlock x:Name="SignInButtonText" Text="SIGN IN WITH DISCORD" />
+            <TextBlock x:Name="SignInButtonText" Text="Connect Discord Account" />
           </Button>
-          <TextBlock x:Name="SignInStatus" FontSize="12" Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
-          <Button Style="{StaticResource SettingsButtonStyle}" Content="Join the Anti Grind Discord server" Margin="0,16,0,0" Click="DiscordServerButton_Click" />
-        </StackPanel>
-      </Border>
+        </Grid>
+      </Grid>
     </Grid>
 
     <Grid Grid.Row="1" Grid.Column="1" Margin="24,18,24,18">
@@ -183,7 +215,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Border Style="{StaticResource CardBorderStyle}" Padding="22">
           <StackPanel>
-            <TextBlock x:Name="GameTitle" FontSize="20" FontWeight="Bold" />
+            <TextBlock x:Name="GameTitle" Style="{StaticResource PageTitleTextStyle}" />
             <TextBlock Text="Online on the Anti Grind server" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,16" />
             <TextBlock Text="PLAYING AS" Style="{StaticResource FieldLabelStyle}" />
             <Border Background="{DynamicResource PanelRaised}" CornerRadius="10" Padding="10,8" BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="1">
@@ -235,7 +267,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <Grid>
           <StackPanel>
-            <TextBlock x:Name="OverviewTitle" FontSize="20" FontWeight="Bold" />
+            <TextBlock x:Name="OverviewTitle" Style="{StaticResource PageTitleTextStyle}" />
             <TextBlock x:Name="OverviewSourceText" FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,0" TextWrapping="Wrap" />
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
@@ -261,7 +293,7 @@
         <Grid.ColumnDefinitions><ColumnDefinition Width="230" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
         <DockPanel Margin="0,0,14,0">
           <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
-            <TextBlock Text="Tournaments" FontSize="20" FontWeight="Bold" />
+            <TextBlock Text="Tournaments" Style="{StaticResource PageTitleTextStyle}" />
             <Button Style="{StaticResource SettingsButtonStyle}" Content="Refresh" HorizontalAlignment="Right" Click="RefreshTournamentsButton_Click" />
           </Grid>
           <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="TournamentList" /></ScrollViewer>
@@ -273,7 +305,7 @@
       <Grid x:Name="FriendsPage" Grid.Row="1" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <StackPanel>
-          <TextBlock Text="Friends" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Friends" Style="{StaticResource PageTitleTextStyle}" />
           <TextBlock Text="Add friends by their Discord username. Friends meet each other first in Online Friendlies, and Play with sends you straight to them." FontSize="12"
                      Foreground="{DynamicResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,0" />
         </StackPanel>
@@ -281,7 +313,7 @@
           <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
           <TextBox x:Name="FriendNameBox" Style="{StaticResource SettingsTextBoxStyle}" Height="38" KeyDown="FriendNameBox_KeyDown"
                    ToolTip="Their Discord username (they must have signed in to Anti Grind once)" />
-          <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Height="38" Width="140" Margin="10,0,0,0" Content="ADD FRIEND" Click="AddFriendButton_Click" />
+          <Button Grid.Column="1" Style="{StaticResource ActionButtonStyle}" Height="38" Width="140" Margin="10,0,0,0" Content="Add friend" Click="AddFriendButton_Click" />
         </Grid>
         <ScrollViewer Grid.Row="2" Margin="0,14,0,0" VerticalScrollBarVisibility="Auto"><StackPanel x:Name="FriendsList" /></ScrollViewer>
       </Grid>
@@ -289,7 +321,7 @@
       <!-- SETTINGS -->
       <ScrollViewer x:Name="SettingsPage" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
         <StackPanel>
-          <TextBlock Text="Settings" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Settings" Style="{StaticResource PageTitleTextStyle}" />
           <TextBlock Text="Each game keeps its own settings." FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,14" />
           <Border Style="{StaticResource CardBorderStyle}" Padding="20" Margin="0,0,0,12">
             <Grid>
@@ -341,7 +373,7 @@
       <Grid x:Name="DiagnosticsPage" Grid.Row="1" Visibility="Collapsed">
         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /><RowDefinition Height="*" /></Grid.RowDefinitions>
         <StackPanel>
-          <TextBlock Text="Diagnostics" FontSize="20" FontWeight="Bold" />
+          <TextBlock Text="Diagnostics" Style="{StaticResource PageTitleTextStyle}" />
           <TextBlock Text="Checks this PC, the games and the connection to the Anti Grind server." FontSize="12" Foreground="{DynamicResource SecondaryText}" Margin="0,2,0,0" />
         </StackPanel>
         <WrapPanel Grid.Row="1" Margin="0,14,0,0">
@@ -359,5 +391,17 @@
         </Border>
       </Grid>
     </Grid>
+
+    <!-- Status bar: the server and the Discord server -->
+    <Border Grid.Row="2" Grid.ColumnSpan="2" BorderBrush="{DynamicResource SubtleBorder}" BorderThickness="0,1,0,0" Padding="16,0">
+      <Grid>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Ellipse x:Name="StatusBarDot" Width="7" Height="7" Fill="{DynamicResource MutedBrush}" />
+          <TextBlock x:Name="StatusBarText" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource SecondaryText}" Margin="10,0,0,0" Text="Connecting to Anti Grind" />
+        </StackPanel>
+        <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" FontFamily="{StaticResource MonoFont}" FontSize="11" Foreground="{DynamicResource SecondaryText}"
+                   Text="discord.gg/Rwe7GNNUwK" Cursor="Hand" ToolTip="Open the Anti Grind Discord server" MouseLeftButtonUp="StatusBarDiscord_Click" />
+      </Grid>
+    </Border>
   </Grid>
 </Window>

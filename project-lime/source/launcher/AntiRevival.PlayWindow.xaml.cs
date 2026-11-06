@@ -251,7 +251,7 @@ public partial class PlayWindow : Window
         GameMissingText.Text = $"{(Is21 ? "FIFA21.exe" : "FIFA20.exe")} was not found on this PC.";
 
         Fifa20Radio.IsEnabled = Fifa21Radio.IsEnabled = !busy && !anyActive;
-        PlayButton.IsEnabled = !busy && !anyActive && found && (hub?.SignedIn == true || CanPlayWithoutDiscord);
+        PlayButton.IsEnabled = !busy && !anyActive && found && hub?.SignedIn == true;
         PlayButton.Content = busy ? "WORKING…" : "PLAY";
         StopButton.Visibility = anyActive || fifa20.HostsRoutingActive || fifa21.HostsRoutingActive ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = !busy;

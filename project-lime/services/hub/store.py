@@ -69,6 +69,8 @@ SESSION_DAYS = 30
 LIVE_GRACE = 3 * 3600             # a match still being played at the deadline gets this long for its result
 CHECKIN_EARLY = 15 * 60           # a player can check in from 15 minutes before the scheduled time
 ACCOUNT = re.compile(r"[A-Za-z0-9_.-]{3,16}")
+# The owner's existing accounts and their Discord usernames (2026-11-06). Every other account was removed.
+DEFAULT_ACCOUNT_LINKS = {"kev___1": "kevin", "yellowbelly98": "Cesar", "kxyn.": "kxyn", "dz.p": "Lime", "rageed_goat": "Rageed"}
 
 
 DECIDED = ("played", "forfeit", "bye", "void")
@@ -181,21 +183,35 @@ class Store:
                        (key, json.dumps(value)))
 
     # ---- users and sessions
-    def sign_in(self, profile, known_accounts=(), wanted_account=None, device=None):
+    def account_links(self):
+        """Discord username (lower case) -> the existing game account it owns (the owner's list, 2026-11-06; extended in
+        Anti Revival Tools)."""
+        links = dict(DEFAULT_ACCOUNT_LINKS)
+        links.update({k.lower(): v for k, v in (self.setting("account_links") or {}).items()})
+        return links
+
+    def sign_in(self, profile, known_accounts=(), device=None):
         """A Discord profile signs in: the user row is created or refreshed and a new session token returned (only its
-        hash is stored). A new user gets ``wanted_account`` (the account this PC played before) when no Discord user has
-        it yet, else a new account named after the Discord username."""
+        hash is stored). The Discord account is the identity: a Discord username in the account links gets its existing
+        game account (at every sign-in, unless another Discord user holds it), anyone else a new account named after
+        their Discord username. There is no other way to choose an account."""
         t = self.clock()
         with self.tx() as db:
             user = db.execute("SELECT * FROM users WHERE discord_id = ?", (profile["id"],)).fetchone()
             if user and user["blocked"]:
                 raise HubError("This Discord account is blocked from Anti Grind.", 403)
+            linked_to = self.account_links().get((profile.get("username") or "").lower())
+            if linked_to:
+                holder = db.execute("SELECT discord_id FROM users WHERE lower(account) = lower(?)", (linked_to,)).fetchone()
+                if holder is None or holder[0] == profile["id"]:
+                    if user is not None and (user["account"] or "").lower() != linked_to.lower():
+                        db.execute("UPDATE users SET account = ? WHERE discord_id = ?", (linked_to, profile["id"]))
+                else:
+                    linked_to = None
             if user is None:
                 linked = {r[0].lower() for r in db.execute("SELECT account FROM users WHERE account IS NOT NULL")}
-                if wanted_account and ACCOUNT.fullmatch(wanted_account) and wanted_account.lower() not in linked:
-                    account = wanted_account
-                else:
-                    account = account_name_for(profile.get("username"), linked | {a.lower() for a in known_accounts})
+                reserved = {a.lower() for a in self.account_links().values()}
+                account = linked_to or account_name_for(profile.get("username"), linked | reserved | {a.lower() for a in known_accounts})
                 db.execute("INSERT INTO users (discord_id, username, global_name, avatar, account, created_at, last_seen) "
                            "VALUES (?, ?, ?, ?, ?, ?, ?)", (profile["id"], profile["username"], profile.get("global_name"),
                                                             profile.get("avatar"), account, t, t))
@@ -516,6 +532,10 @@ class Store:
                            (tid, f["stage"], f["round"], f["slot"], f["leg"], f["group_name"], f["label"], f["home"], f["away"], t))
             db.execute("UPDATE tournaments SET status = 'running', published = 1, updated_at = ? WHERE id = ?", (t, tid))
             self.audit(actor, "draw", id=tid, teams=len(teams), fixtures=len(fixtures))
+            for a in self.teams(tid).values():
+                self.notify(a["discord_id"], f"draw:{tid}", "tournament", "The draw is made",
+                            f"{tour['name']}: your matches are in the launcher (Tournaments). Agree a time with each opponent there.",
+                            sound=True)
             self._advance(db, tid, actor)
             if tour["starts_at"]:
                 self._schedule_round(db, tid, tour, tour["starts_at"], actor)
@@ -832,6 +852,11 @@ class Store:
                             f.update(new)
                             if moved:
                                 f["scheduled_at"] = None
+                            if moved and new["home"] is not None and new["away"] is not None and f["leg"] == 1:
+                                for player in self._players(db, f):
+                                    self.notify(player, f"opponent:{f['id']}:{new['home']}:{new['away']}", "tournament",
+                                                "Your next opponent", f"{f['label']}: {self._vs(db, f)}. Agree a time in Tournaments.",
+                                                f["id"], sound=True)
             # Eliminations follow the decided ties; the final's winner wins the tournament.
             for (r, slot), legs in sorted(ties.items()):
                 done, winner = tie_state(legs)

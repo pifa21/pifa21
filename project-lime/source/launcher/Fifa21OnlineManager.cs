@@ -717,8 +717,6 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
     }
 
     /// <summary>FIFA 21 account names for Host &amp; Play and Join &amp; Play (saved in FIFA 21's settings).</summary>
-    public AccountProfiles Accounts => accounts ??= new AccountProfiles(LoadSettings, SaveSettings);
-    private AccountProfiles? accounts;
 
     /// <summary>Null when valid, otherwise why (the same rule the server applies).</summary>
     public static string? AccountProblem(string account) => AccountProfiles.Problem(account);
@@ -813,7 +811,6 @@ internal sealed partial class Fifa21OnlineManager : IDisposable
             var served = await ClaimAccountAsync(address, token!, account, source);
             if (!string.Equals(served.DisplayName, account, StringComparison.OrdinalIgnoreCase))
                 StepFail("Account", $"The host serves the persona '{served.DisplayName}' instead of '{account}'.");
-            Accounts.Remember(host, account);
             Step("Account", true, $"'{account}' (persona {served.DisplayName}, id {served.PersonaId}), club {served.ClubName} ({served.ClubAbbr}), confirmed by the host");
         }
         catch (Exception error) when (error is InvalidOperationException or HttpRequestException or TaskCanceledException)

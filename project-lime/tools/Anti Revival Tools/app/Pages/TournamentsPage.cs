@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 
 namespace AntiRevival.Tools.Pages;
 
@@ -32,7 +33,7 @@ public sealed class TournamentsPage : UserControl
         var head = new Grid();
         var titles = new StackPanel();
         titles.Children.Add(new TextBlock { Text = "Tournaments", Style = (Style)FindResource("PageTitleStyle") });
-        titles.Children.Add(new TextBlock { Text = "Anti Grind tournaments in the launcher. Times are your time; players see theirs. A match not played within its window is forfeited by the hub.", Style = (Style)FindResource("PageSubtitleStyle") });
+        titles.Children.Add(new TextBlock { Text = "Create a tournament, open applications, approve teams, make the draw. Players agree their match times in the launcher; you can set or change any match here.", Style = (Style)FindResource("PageSubtitleStyle") });
         head.Children.Add(titles);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
         buttons.Children.Add(Btn("New tournament", (_, _) => _ = CreateAsync(), primary: true, width: 150));
@@ -99,11 +100,11 @@ public sealed class TournamentsPage : UserControl
 
     private async Task CreateAsync()
     {
-        var name = Ui.Ask("New tournament", "Its name (3-60 characters). Everything else is set on the next screen; it stays hidden until you open applications.", "Anti Grind Cup", "Create");
+        var name = Ui.Ask("New tournament", "Its name. You choose the game, format and rules next; players see it once you open applications.", "Anti Grind Cup", "Create");
         if (string.IsNullOrWhiteSpace(name)) return;
         await Act(async () =>
         {
-            var t = await Remote.HubAsync("POST", "/admin/tournaments", new JsonObject { ["name"] = name, ["game"] = "fifa21", ["format"] = "knockout1", ["kind"] = "friendly_competition", ["house_rule"] = "CLASSIC" });
+            var t = await Remote.HubAsync("POST", "/admin/tournaments", new JsonObject { ["name"] = name, ["game"] = "fifa21", ["format"] = "knockout1", ["kind"] = "friendly_competition", ["house_rule"] = "CLASSIC", ["max_teams"] = 16 });
             _selected = t.L("id");
         });
     }
@@ -129,57 +130,91 @@ public sealed class TournamentsPage : UserControl
         string status = t.S("status");
         bool drawn = status is "running" or "finished";
 
-        // Settings
-        var settings = new Grid();
-        settings.ColumnDefinitions.Add(new ColumnDefinition());
-        settings.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
-        settings.ColumnDefinitions.Add(new ColumnDefinition());
+        // Settings: only what a tournament needs. Players agree their match times in the launcher (you can still set any
+        // time under Fixtures); there is no prize, start time or round spacing to manage.
+        var settingsPanel = new StackPanel();
+        settingsPanel.Children.Add(Section(t.S("name")));
+        settingsPanel.Children.Add(Stepper(status, t["published"]?.GetValue<bool>() == true));
+        var form = new Grid { Margin = new Thickness(0, 6, 0, 0) };
+        form.ColumnDefinitions.Add(new ColumnDefinition());
+        form.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(16) });
+        form.ColumnDefinitions.Add(new ColumnDefinition());
         var a = new StackPanel();
         var b = new StackPanel();
         var name = Field(a, "NAME", t.S("name"));
         var game = Choice(a, "GAME", Games, t.S("game"), !drawn);
-        var kind = Choice(a, "TYPE", Kinds, t.S("kind"), true);
-        var houseRule = Field(a, "HOUSE RULE (game type the two players choose in Online Friendlies)", t.S("houseRule"));
-        var format = Choice(a, "FORMAT", Formats, t.S("format"), !drawn);
-        var groups = Field(b, "GROUPS (groups then knockout)", t.L("groupCount").ToString(CultureInfo.InvariantCulture));
-        var advance = Field(b, "QUALIFIERS PER GROUP", t.L("advance").ToString(CultureInfo.InvariantCulture));
-        var legs = Field(b, "LEGS (league: 1 or 2)", t.L("legs").ToString(CultureInfo.InvariantCulture));
-        var maxTeams = Field(b, "MAX TEAMS", t.L("maxTeams").ToString(CultureInfo.InvariantCulture));
-        var starts = Field(b, "FIRST ROUND (yyyy-MM-dd HH:mm, your time; empty: schedule by hand)", LocalText(t.L("startsAt")));
-        var closes = Field(b, "APPLICATIONS CLOSE (yyyy-MM-dd HH:mm, optional)", LocalText(t.L("registrationClosesAt")));
-        var roundDays = Field(b, "DAYS BETWEEN ROUNDS", t.L("roundDays").ToString(CultureInfo.InvariantCulture));
-        var window = Field(b, "MATCH WINDOW, MINUTES (then forfeit)", t.L("matchWindowMinutes").ToString(CultureInfo.InvariantCulture));
-        var prize = Field(a, "PRIZE", t.S("prize"));
-        var rules = Field(a, "RULES (players read these in the launcher)", t.S("rules"), multiline: true);
-        if (drawn) { groups.IsEnabled = advance.IsEnabled = legs.IsEnabled = false; }
-        settings.Children.Add(a);
-        Grid.SetColumn(b, 2);
-        settings.Children.Add(b);
-        var settingsPanel = new StackPanel();
-        settingsPanel.Children.Add(Section($"{t.S("name")}  ·  {status}{(t["published"]?.GetValue<bool>() == true ? " · published" : " · hidden")}"));
-        settingsPanel.Children.Add(settings);
-        var actions = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
-        actions.Children.Add(Btn("Save settings", (_, _) => _ = Act(() => Remote.HubAsync("PATCH", $"/admin/tournaments/{id}", Clean(new JsonObject
+        var kind = Choice(a, "MATCH TYPE", Kinds, t.S("kind"), true);
+        var houseRule = Field(a, "HOUSE RULE (both players pick it in Online Friendlies)", t.S("kind") == "online_friendlies" ? t.S("houseRule") : "CLASSIC");
+        houseRule.IsEnabled = t.S("kind") == "online_friendlies";
+        kind.SelectionChanged += (_, _) => { houseRule.IsEnabled = Key(kind) == "online_friendlies"; if (!houseRule.IsEnabled) houseRule.Text = "CLASSIC"; };
+        var format = Choice(b, "FORMAT", Formats, t.S("format"), !drawn);
+        var groupsRow = new Grid();
+        groupsRow.ColumnDefinitions.Add(new ColumnDefinition());
+        groupsRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(12) });
+        groupsRow.ColumnDefinitions.Add(new ColumnDefinition());
+        var g1 = new StackPanel();
+        var g2 = new StackPanel();
+        var groups = Field(g1, "GROUPS", t.L("groupCount").ToString(CultureInfo.InvariantCulture));
+        var advance = Field(g2, "QUALIFY PER GROUP", t.L("advance").ToString(CultureInfo.InvariantCulture));
+        groupsRow.Children.Add(g1);
+        Grid.SetColumn(g2, 2);
+        groupsRow.Children.Add(g2);
+        b.Children.Add(groupsRow);
+        var legsPanel = new StackPanel();
+        var legs = Field(legsPanel, "TIMES EACH PAIR MEETS (1 or 2)", t.L("legs").ToString(CultureInfo.InvariantCulture));
+        b.Children.Add(legsPanel);
+        void FormatChanged()
         {
-            ["name"] = name.Text.Trim(), ["game"] = drawn ? null : Key(game), ["kind"] = Key(kind), ["house_rule"] = houseRule.Text.Trim(),
+            groupsRow.Visibility = Key(format) == "groups_knockout" ? Visibility.Visible : Visibility.Collapsed;
+            legsPanel.Visibility = Key(format) == "league" ? Visibility.Visible : Visibility.Collapsed;
+        }
+        format.SelectionChanged += (_, _) => FormatChanged();
+        FormatChanged();
+        var maxTeams = Field(b, "MAXIMUM TEAMS", t.L("maxTeams").ToString(CultureInfo.InvariantCulture));
+        if (drawn) { groups.IsEnabled = advance.IsEnabled = legs.IsEnabled = false; }
+        form.Children.Add(a);
+        Grid.SetColumn(b, 2);
+        form.Children.Add(b);
+        settingsPanel.Children.Add(form);
+        var rules = Field(settingsPanel, "RULES (players read these in the launcher)", t.S("rules"), multiline: true);
+
+        var actions = new WrapPanel { Margin = new Thickness(-8, 14, 0, 0) };
+        actions.Children.Add(Btn("Save", (_, _) => _ = Act(() => Remote.HubAsync("PATCH", $"/admin/tournaments/{id}", Clean(new JsonObject
+        {
+            ["name"] = name.Text.Trim(), ["game"] = drawn ? null : Key(game), ["kind"] = Key(kind),
+            ["house_rule"] = Key(kind) == "online_friendlies" ? houseRule.Text.Trim().ToUpperInvariant() : "CLASSIC",
             ["format"] = drawn ? null : Key(format), ["group_count"] = drawn ? null : Num(groups), ["advance"] = drawn ? null : Num(advance),
-            ["legs"] = drawn ? null : Num(legs), ["max_teams"] = Num(maxTeams), ["starts_at"] = Epoch(starts.Text), ["registration_closes_at"] = Epoch(closes.Text),
-            ["round_days"] = Num(roundDays), ["match_window_minutes"] = Num(window), ["prize"] = prize.Text.Trim(), ["rules"] = rules.Text.Trim(),
-        }))), primary: true, width: 130));
-        if (status == "draft") actions.Children.Add(Btn("Open applications", (_, _) => _ = Status(id, "registration"), width: 150));
-        if (status == "registration") actions.Children.Add(Btn("Back to draft", (_, _) => _ = Status(id, "draft"), width: 120));
-        if (status is "draft" or "registration")
-            actions.Children.Add(Btn("Make the draw", (_, _) =>
-            {
-                if (Ui.Confirm("Make the draw", $"Randomly draw every fixture from the {t.L("teamCount")} approved teams and start the tournament? Applications close.", "Draw"))
-                    _ = Act(() => Remote.HubAsync("POST", $"/admin/tournaments/{id}/draw"));
-            }, primary: true, width: 130));
-        if (status == "running") actions.Children.Add(Btn("Finish", (_, _) => _ = Status(id, "finished"), width: 90));
-        if (status == "finished") actions.Children.Add(Btn("Reopen", (_, _) => _ = Status(id, "running"), width: 90));
-        if (status != "cancelled") actions.Children.Add(Btn("Cancel tournament", (_, _) => { if (Ui.Confirm("Cancel", "Cancel this tournament? Players see it as cancelled.", "Cancel it", danger: true)) _ = Status(id, "cancelled"); }, width: 150, danger: true));
-        if (status == "cancelled") actions.Children.Add(Btn("Back to draft", (_, _) => _ = Status(id, "draft"), width: 120));
+            ["legs"] = drawn ? null : Num(legs), ["max_teams"] = Num(maxTeams), ["rules"] = rules.Text.Trim(),
+        }))), primary: true, width: 110));
+        // One clear next step for each stage.
+        switch (status)
+        {
+            case "draft":
+                actions.Children.Add(Btn("Open applications", (_, _) => _ = Status(id, "registration"), primary: true, width: 170));
+                break;
+            case "registration":
+                actions.Children.Add(Btn("Close and make the draw", (_, _) =>
+                {
+                    if (Ui.Confirm("Make the draw", $"Draw the {t.L("teamCount")} approved teams at random and start the tournament? Players then agree their match times in the launcher.", "Draw"))
+                        _ = Act(() => Remote.HubAsync("POST", $"/admin/tournaments/{id}/draw"));
+                }, primary: true, width: 200));
+                actions.Children.Add(Btn("Back to draft", (_, _) => _ = Status(id, "draft"), width: 130));
+                break;
+            case "running":
+                actions.Children.Add(Btn("Finish tournament", (_, _) => _ = Status(id, "finished"), width: 160));
+                break;
+            case "finished":
+                actions.Children.Add(Btn("Reopen", (_, _) => _ = Status(id, "running"), width: 100));
+                break;
+            case "cancelled":
+                actions.Children.Add(Btn("Restore as draft", (_, _) => _ = Status(id, "draft"), width: 150));
+                break;
+        }
         bool published = t["published"]?.GetValue<bool>() == true;
-        actions.Children.Add(Btn(published ? "Hide from launcher" : "Publish", (_, _) => _ = Act(() => Remote.HubAsync("POST", $"/admin/tournaments/{id}/publish", new JsonObject { ["published"] = !published })), width: 150));
+        if (status != "draft")
+            actions.Children.Add(Btn(published ? "Hide from launcher" : "Show in launcher", (_, _) => _ = Act(() => Remote.HubAsync("POST", $"/admin/tournaments/{id}/publish", new JsonObject { ["published"] = !published })), width: 160));
+        if (status is not ("cancelled" or "finished"))
+            actions.Children.Add(Btn("Cancel", (_, _) => { if (Ui.Confirm("Cancel tournament", "Cancel this tournament? Players see it as cancelled.", "Cancel it", danger: true)) _ = Status(id, "cancelled"); }, width: 100, danger: true));
         settingsPanel.Children.Add(actions);
         _detail.Children.Add(Card(settingsPanel));
 
@@ -291,6 +326,30 @@ public sealed class TournamentsPage : UserControl
         panel.Children.Add(buttons);
         panel.Children.Add(new TextBlock { Text = info, FontSize = 11, Foreground = Ui.Brush("SecondaryText"), Margin = new Thickness(2, 2, 0, 0), TextWrapping = TextWrapping.Wrap });
         return new Border { Style = (Style)FindResource("RowStyle"), Child = panel };
+    }
+
+    /// <summary>Draft → Applications → In progress → Finished, the current stage highlighted.</summary>
+    private UIElement Stepper(string status, bool published)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 8) };
+        string[] keys = ["draft", "registration", "running", "finished"];
+        string[] names = ["Draft", "Applications open", "In progress", "Finished"];
+        int current = Array.IndexOf(keys, status);
+        for (int i = 0; i < keys.Length; i++)
+        {
+            bool on = i == current, done = current > i;
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(12), Padding = new Thickness(10, 3, 10, 4), Margin = new Thickness(0, 0, 6, 0),
+                Background = on ? Ui.Brush("Accent") : Brushes.Transparent, BorderThickness = new Thickness(1),
+                BorderBrush = on ? Ui.Brush("Accent") : Ui.Brush("SubtleBorder"),
+                Child = new TextBlock { Text = (done ? "✓ " : "") + names[i], FontSize = 11.5, FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
+                                        Foreground = on ? Brushes.White : Ui.Brush("SecondaryText") },
+            });
+        }
+        if (status == "cancelled") row.Children.Add(new TextBlock { Text = "Cancelled", Foreground = Ui.Brush("DangerBrush"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
+        else if (status != "draft") row.Children.Add(new TextBlock { Text = published ? "· visible in the launcher" : "· hidden from the launcher", FontSize = 11.5, Foreground = Ui.Brush("SecondaryText"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0) });
+        return row;
     }
 
     // ---- actions

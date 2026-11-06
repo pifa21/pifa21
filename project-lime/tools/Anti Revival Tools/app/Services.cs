@@ -194,6 +194,12 @@ public static class Remote
     {
         if (!HasKey) throw new InvalidOperationException($"The server's SSH key is missing ({Paths.SshKey}).");
         var (code, output, error) = await Proc.RunAsync("ssh", [.. Args(Paths.SshTarget), command], input);
+        // The link to the VPS drops now and then (ssh exits 255 or -1 before running anything): try twice more.
+        for (var attempt = 0; attempt < 2 && (code == 255 || code < 0) && string.IsNullOrWhiteSpace(output); attempt++)
+        {
+            await Task.Delay(2500 * (attempt + 1));
+            (code, output, error) = await Proc.RunAsync("ssh", [.. Args(Paths.SshTarget), command], input);
+        }
         if (code != 0 && string.IsNullOrWhiteSpace(output))
             throw new InvalidOperationException(string.IsNullOrWhiteSpace(error) ? $"ssh failed ({code})" : error.Trim());
         return output;

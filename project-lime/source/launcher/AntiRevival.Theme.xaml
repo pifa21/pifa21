@@ -1,6 +1,11 @@
 <!-- The launcher's colours and control styles. They live in the app library (not the launcher exe) so an update can change them; LauncherEntry merges them into the application's resources. -->
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Typography (2026-11-06): Windows 11's own Segoe UI Variable (Display for headings, Text for everything else) and a
+         monospace for small labels; Segoe UI / Consolas where those are missing (Windows 10). -->
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI</FontFamily>
+    <FontFamily x:Key="TextFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
     <Color x:Key="ThemeColor_CC0D0A12">#CC0D0A12</Color>
     <Color x:Key="ThemeColor_FF000000">#FF000000</Color>
     <Color x:Key="ThemeColor_FF08080B">#FF08080B</Color>
@@ -189,20 +194,26 @@
       <Setter Property="Background" Value="{DynamicResource PanelBackground}" />
       <Setter Property="BorderBrush" Value="{DynamicResource SubtleBorder}" />
       <Setter Property="BorderThickness" Value="1" />
-      <Setter Property="CornerRadius" Value="16" />
+      <Setter Property="CornerRadius" Value="10" />
     </Style>
 
     <Style x:Key="EyebrowTextStyle" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="Foreground" Value="{DynamicResource SecondaryText}" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="11" />
     </Style>
 
     <Style x:Key="FieldLabelStyle" TargetType="TextBlock">
       <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FF8A8A92_Foreground}" />
-      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontFamily" Value="{StaticResource MonoFont}" />
+      <Setter Property="FontSize" Value="10.5" />
+      <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <Style x:Key="PageTitleTextStyle" TargetType="TextBlock">
+      <Setter Property="FontFamily" Value="{StaticResource DisplayFont}" />
+      <Setter Property="FontSize" Value="24" />
       <Setter Property="FontWeight" Value="SemiBold" />
-      <Setter Property="Margin" Value="0,0,0,6" />
     </Style>
 
     <Style x:Key="BodyTextStyle" TargetType="TextBlock">
@@ -484,13 +495,13 @@
       <Setter Property="Foreground" Value="{DynamicResource AccentDark}" />
       <Setter Property="Background" Value="{DynamicResource Accent}" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="FontSize" Value="12" />
-      <Setter Property="FontWeight" Value="Bold" />
+      <Setter Property="FontSize" Value="13" />
+      <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="Button">
-            <Border x:Name="ActionSurface" Background="{TemplateBinding Background}" CornerRadius="10">
+            <Border x:Name="ActionSurface" Background="{TemplateBinding Background}" CornerRadius="8">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <ControlTemplate.Triggers>
@@ -533,8 +544,8 @@
       <Setter Property="Foreground" Value="{DynamicResource ThemeBrush_FFD6D6DA_Foreground}" />
       <Setter Property="Background" Value="{DynamicResource ThemeBrush_FF242429_Background}" />
       <Setter Property="BorderThickness" Value="0" />
-      <Setter Property="FontSize" Value="10" />
-      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="Normal" />
       <Setter Property="Cursor" Value="Hand" />
       <Setter Property="Template">
         <Setter.Value>

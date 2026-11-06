@@ -68,6 +68,28 @@ public sealed class DiscordPage : UserControl
         app.Children.Add(buttons);
         _content.Children.Add(Card(app));
 
+        // Discord username -> existing account: applied at every sign-in (the Discord account is the player's identity)
+        var links = status["accountLinks"] as JsonObject ?? new JsonObject();
+        var linkPanel = new StackPanel();
+        linkPanel.Children.Add(Section("Account links (Discord username → account)"));
+        linkPanel.Children.Add(Muted("A Discord user with one of these usernames gets that account (and its clubs) when they sign in. Anyone else gets a new account named after their Discord username."));
+        foreach (var (discordName, account) in links)
+            linkPanel.Children.Add(Line("@" + discordName, account?.ToString() ?? ""));
+        linkPanel.Children.Add(Btn("Edit links", (_, _) =>
+        {
+            var text = Ui.Ask("Account links", "discord_username = account, separated by ; (saved on the server).",
+                string.Join("; ", links.Select(kv => $"{kv.Key} = {kv.Value}")), "Save");
+            if (text is null) return;
+            var map = new JsonObject();
+            foreach (var pair in text.Split([';', '\n'], StringSplitOptions.RemoveEmptyEntries))
+            {
+                var parts = pair.Split('=', 2, StringSplitOptions.TrimEntries);
+                if (parts.Length == 2 && parts[0].Length > 0) map[parts[0].TrimStart('@').ToLowerInvariant()] = parts[1];
+            }
+            _ = Act(() => Remote.HubAsync("POST", "/admin/settings", new JsonObject { ["accountLinks"] = map }));
+        }));
+        _content.Children.Add(Card(linkPanel));
+
         // Players
         var list = users["users"]!.AsArray().OfType<JsonObject>().ToList();
         var players = new StackPanel();

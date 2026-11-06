@@ -91,7 +91,7 @@ internal sealed class HubClient
     }
 
     // ---- Discord sign-in (authorization code; the hub exchanges it with the client secret, which never leaves the VPS)
-    public async Task<JsonObject> SignInWithDiscordAsync(string? previousAccount, Action<Uri> openBrowser, CancellationToken cancel)
+    public async Task<JsonObject> SignInWithDiscordAsync(Action<Uri> openBrowser, CancellationToken cancel)
     {
         JsonObject config = await GetAsync("/api/auth/config", cancel);
         if (config["configured"]?.GetValue<bool>() != true)
@@ -137,7 +137,7 @@ internal sealed class HubClient
                 {
                     reply = await PostAsync("/api/auth/discord", new JsonObject
                     {
-                        ["code"] = code, ["redirectUri"] = RedirectUri, ["previousAccount"] = previousAccount, ["device"] = Environment.MachineName,
+                        ["code"] = code, ["redirectUri"] = RedirectUri, ["device"] = Environment.MachineName,
                     }, cancel);
                 }
                 catch (HubException error)

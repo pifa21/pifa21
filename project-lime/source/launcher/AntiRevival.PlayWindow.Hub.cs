@@ -35,7 +35,6 @@ public partial class PlayWindow
     private string? fifa20PlayWith;              // FIFA 20's server holds a play-with for 10 minutes: renewed while it stands
     private DateTime fifa20PlayWithAt;
     private string? discordInvite;
-    private bool discordReady = true;           // false: the server has no Discord secret yet, players keep their last account
     private NotificationLedger? ledger;
     private DiscordPresence? richPresence;
     private readonly DispatcherTimer hubTimer = new() { Interval = TimeSpan.FromSeconds(20) };
@@ -50,13 +49,16 @@ public partial class PlayWindow
 
     private void InitHub()
     {
-        hub = UpdateCheck.ServerAddress() is { } host ? new HubClient(host) : null;
+        // A sandbox launcher (ANTIREVIVAL_ROOT) may point at a test hub; a real install always uses the server's.
+        string? testHub = AppPaths.IsSandbox ? Environment.GetEnvironmentVariable("ANTIGRIND_TEST_HUB") : null;
+        hub = testHub is { Length: > 0 } ? new HubClient(testHub) : UpdateCheck.ServerAddress() is { } host ? new HubClient(host) : null;
         NotificationSoundCheckBox.IsChecked = SoundOn;
         hubTimer.Tick += async (_, _) => await HubTickAsync();
     }
 
     private async Task StartHubAsync()
     {
+        _ = UpdateStatusBarAsync();
         if (hub is null)
         {
             ShowSignIn("This launcher was built without the server's address. Ask the owner for a new launcher.");
@@ -67,20 +69,13 @@ public partial class PlayWindow
         {
             JsonObject config = await hub.GetAsync("/api/auth/config");
             discordInvite = config["invite"]?.GetValue<string>();
-            discordReady = config["configured"]?.GetValue<bool>() != false;
+            if (!hub.SignedIn && config["configured"]?.GetValue<bool>() == false)
+            {
+                ShowSignIn("Discord sign-in is not switched on yet on the Anti Grind server. Try again in a little while.", problem: true);
+                return;
+            }
         }
         catch (HubException) { }
-        if (!hub.SignedIn && !discordReady)
-        {
-            // Until the owner sets the Discord secret nobody is locked out: Play uses the account this PC played last.
-            SignInOverlay.Visibility = Visibility.Collapsed;
-            PlayUserName.Text = LegacyAccount;
-            PlayUserDetail.Text = "Discord sign-in is not switched on yet: you play with this PC's last account.";
-            HomeContent.Children.Clear();
-            HomeContent.Children.Add(Note($"Discord sign-in is coming soon. Until then you play as {LegacyAccount}. Press Play."));
-            Render();
-            return;
-        }
         if (!hub.SignedIn) { ShowSignIn(""); return; }
         try
         {
@@ -96,18 +91,23 @@ public partial class PlayWindow
         }
     }
 
-    private void ShowSignIn(string status)
+    private const string DiscordInviteUrl = "https://discord.gg/Rwe7GNNUwK";
+
+    private void ShowSignIn(string status, bool problem = false)
     {
         hubTimer.Stop();
         SignInOverlay.Visibility = Visibility.Visible;
         UserChip.Visibility = Visibility.Collapsed;
-        SignInStatus.Text = status;
+        GameSwitch.Visibility = Visibility.Hidden;
+        SignInStatus.Text = status.Length > 0 ? status : "Ready. Connect your Discord account to continue.";
+        SignInDot.Fill = problem ? Brush("DangerBrush") : status.Length > 0 ? Brush("WarningBrush") : Brush("SuccessBrush");
         Render();
     }
 
     private void ApplySignedIn()
     {
         SignInOverlay.Visibility = Visibility.Collapsed;
+        GameSwitch.Visibility = Visibility.Visible;
         JsonObject? user = hub?.User;
         string id = user?["discordId"]?.GetValue<string>() ?? "user";
         ledger = new NotificationLedger(Path.Combine(AppPaths.Root, $"hub-notifications-{id}.txt"));
@@ -129,25 +129,25 @@ public partial class PlayWindow
         if (hub is null) return;
         if (signInCancel is not null) { signInCancel.Cancel(); return; }
         signInCancel = new CancellationTokenSource();
-        SignInButtonText.Text = "CANCEL";
+        SignInButtonText.Text = "Cancel";
         SignInStatus.Text = "Your browser opens Discord. Approve Anti Grind there, then come back here.";
+        SignInDot.Fill = Brush("WarningBrush");
         try
         {
-            // An existing player keeps their clubs: the first sign-in links the Discord account to the account this PC played
-            // with (unless another Discord account already has it; the owner can link accounts in Anti Revival Tools).
-            string previous = (Is21 ? fifa21.Accounts : fifa20.Accounts).Selected(host: false);
-            await hub.SignInWithDiscordAsync(previous, uri => Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true }),
+            // The Discord account is the identity: the hub gives it its existing game account (the owner's links by Discord
+            // username) or a new one. Nothing is chosen or typed here.
+            await hub.SignInWithDiscordAsync(uri => Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true }),
                 signInCancel.Token);
             await RefreshDashboardAsync();
             ApplySignedIn();
         }
-        catch (HubException error) { SignInStatus.Text = error.Message; }
-        catch (OperationCanceledException) { SignInStatus.Text = "Sign-in cancelled."; }
+        catch (HubException error) { SignInStatus.Text = error.Message; SignInDot.Fill = Brush("DangerBrush"); }
+        catch (OperationCanceledException) { SignInStatus.Text = "Sign-in cancelled."; SignInDot.Fill = Brush("MutedBrush"); }
         finally
         {
             signInCancel.Dispose();
             signInCancel = null;
-            SignInButtonText.Text = "SIGN IN WITH DISCORD";
+            SignInButtonText.Text = "Connect Discord Account";
         }
     }
 
@@ -165,13 +165,34 @@ public partial class PlayWindow
 
     private void DiscordServerButton_Click(object sender, RoutedEventArgs e)
     {
-        string? invite = dashboard?["discord"]?["invite"]?.GetValue<string>() ?? discordInvite;
+        string? invite = dashboard?["discord"]?["invite"]?.GetValue<string>() ?? discordInvite ?? DiscordInviteUrl;
         if (invite is not { Length: > 0 } || !Uri.TryCreate(invite, UriKind.Absolute, out Uri? uri) || uri.Scheme != "https")
         {
             MessageBox.Show(this, "The Discord server link is not set on the server yet.", "Anti Grind");
             return;
         }
         Process.Start(new ProcessStartInfo { FileName = uri.AbsoluteUri, UseShellExecute = true });
+    }
+
+    private void StatusBarDiscord_Click(object sender, MouseButtonEventArgs e) => DiscordServerButton_Click(sender, e);
+
+    /// <summary>The status bar: whether the server answers, how many players are online, and the round trip.</summary>
+    private async Task UpdateStatusBarAsync()
+    {
+        if (hub is null) { StatusBarText.Text = "No server address in this launcher"; StatusBarDot.Fill = Brush("DangerBrush"); return; }
+        var watch = Stopwatch.StartNew();
+        try
+        {
+            JsonObject health = await hub.GetAsync("/api/health");
+            long online = health["online"]?.GetValue<long>() ?? 0;
+            StatusBarText.Text = $"Online  ·  {online} {(online == 1 ? "player" : "players")} on Anti Grind  ·  {watch.ElapsedMilliseconds} ms";
+            StatusBarDot.Fill = Brush("SuccessBrush");
+        }
+        catch (HubException)
+        {
+            StatusBarText.Text = "Anti Grind server not reachable";
+            StatusBarDot.Fill = Brush("DangerBrush");
+        }
     }
 
     private void NotificationSoundCheckBox_Click(object sender, RoutedEventArgs e)
@@ -200,8 +221,9 @@ public partial class PlayWindow
         hubTickRunning = true;
         try
         {
+            await PollNotificationsAsync();      // first, so the dashboard lists them
+            await UpdateStatusBarAsync();
             await RefreshDashboardAsync();
-            await PollNotificationsAsync();
             bool inGame = Fifa20Active || Fifa21Active;
             bool inMatch = dashboard?["inMatch"]?.GetValue<bool>() == true;
             string game = Fifa21Active ? "fifa21" : Fifa20Active ? "fifa20" : (Is21 ? "fifa21" : "fifa20");
@@ -271,7 +293,7 @@ public partial class PlayWindow
         profile.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         profile.Children.Add(Avatar(Str(user, "avatar"), 76));
         var who = new StackPanel { Margin = new Thickness(18, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-        who.Children.Add(new TextBlock { Text = DisplayName(user), FontSize = 22, FontWeight = FontWeights.Bold });
+        who.Children.Add(new TextBlock { Text = DisplayName(user), FontSize = 24, FontWeight = FontWeights.SemiBold, FontFamily = (FontFamily)FindResource("DisplayFont") });
         who.Children.Add(new TextBlock { Text = $"@{Str(user, "username")} · {Str(user, "account")}", FontSize = 12, Foreground = Brush("SecondaryText") });
         (string label, Brush color) = inMatch ? ("In a match", Brush("DangerBrush")) : inGame ? ("In game", Brush("WarningBrush")) : ("Online", Brush("SuccessBrush"));
         var status = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 8, 0, 0) };
@@ -389,7 +411,6 @@ public partial class PlayWindow
 
     private async Task<PlayPlan?> PlayPlanAsync()
     {
-        if (hub is { SignedIn: false } && !discordReady) return new PlayPlan(LegacyAccount, [], pendingPlayWith, null, null);
         if (hub is not { SignedIn: true }) { Fail("Sign in with Discord first."); ShowSignIn(""); return null; }
         string game = Is21 ? "fifa21" : "fifa20";
         try
@@ -510,7 +531,12 @@ public partial class PlayWindow
 
     private async Task LoadTournamentsAsync(bool quiet = false)
     {
-        if (hub is not { SignedIn: true }) return;
+        if (hub is not { SignedIn: true })
+        {
+            TournamentList.Children.Clear();
+            TournamentList.Children.Add(Note("Tournaments open when you are signed in with Discord."));
+            return;
+        }
         try
         {
             tournaments = await hub.GetAsync("/api/tournaments");
@@ -557,7 +583,7 @@ public partial class PlayWindow
         string status = Str(t, "status");
 
         var head = new StackPanel();
-        head.Children.Add(new TextBlock { Text = Str(t, "name"), FontSize = 22, FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap });
+        head.Children.Add(new TextBlock { Text = Str(t, "name"), FontSize = 24, FontWeight = FontWeights.SemiBold, FontFamily = (FontFamily)FindResource("DisplayFont"), TextWrapping = TextWrapping.Wrap });
         var tags = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
         tags.Children.Add(Pill(StatusLabel(status), status == "running" ? Brush("SuccessBrush") : status == "registration" ? Brush("WarningBrush") : Brush("MutedBrush")));
         foreach (string tag in new[] { GameLabel(Str(t, "game")), HubText.KindName(Str(t, "kind")), HubText.FormatName(Str(t, "format")),
@@ -566,7 +592,6 @@ public partial class PlayWindow
         head.Children.Add(tags);
         if (t["winner"] is JsonObject winner)
             head.Children.Add(new TextBlock { Text = $"🏆 Winner: {Str(winner, "teamName")} (@{Str(winner, "username")})", FontSize = 15, FontWeight = FontWeights.Bold, Foreground = Brush("SuccessBrush"), Margin = new Thickness(0, 10, 0, 0) });
-        if (Str(t, "prize").Length > 0) head.Children.Add(new TextBlock { Text = "Prize: " + Str(t, "prize"), FontSize = 12.5, Margin = new Thickness(0, 8, 0, 0) });
         if (Int(t, "startsAt") > 0) head.Children.Add(new TextBlock { Text = "Starts " + HubText.When(Int(t, "startsAt")) + " (your time)", FontSize = 12, Foreground = Brush("SecondaryText"), Margin = new Thickness(0, 4, 0, 0) });
         TournamentDetail.Children.Add(Card(head));
 
@@ -695,15 +720,16 @@ public partial class PlayWindow
         }
         if (status is "pending" or "scheduled" && opp is not null)
         {
-            var date = new DatePicker { SelectedDate = DateTime.Today.AddDays(1), Width = 130, Margin = new Thickness(0, 0, 6, 0) };
+            var date = new TextBox { Style = (Style)FindResource("SettingsTextBoxStyle"), Text = DateTime.Today.AddDays(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                                     Width = 110, Height = 34, Margin = new Thickness(0, 0, 6, 0), ToolTip = "Day (yyyy-MM-dd)" };
             var time = new TextBox { Style = (Style)FindResource("SettingsTextBoxStyle"), Text = "20:00", Width = 70, Height = 34, ToolTip = "Your time (24-hour)" };
             buttons.Children.Add(date);
             buttons.Children.Add(time);
             buttons.Children.Add(Button("Propose time", async (_, _) =>
             {
-                if (date.SelectedDate is not DateTime day || !TimeSpan.TryParseExact(time.Text.Trim(), ["h\\:mm", "hh\\:mm"], CultureInfo.InvariantCulture, out TimeSpan clock))
+                if (!DateTime.TryParseExact(date.Text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTime day) || !TimeSpan.TryParseExact(time.Text.Trim(), ["h\\:mm", "hh\\:mm"], CultureInfo.InvariantCulture, out TimeSpan clock))
                 {
-                    MessageBox.Show(this, "Pick a day and type the time as HH:mm (your time).", "Anti Grind");
+                    MessageBox.Show(this, "Type the day as yyyy-MM-dd and the time as HH:mm (your time).", "Anti Grind");
                     return;
                 }
                 long epoch = new DateTimeOffset(DateTime.SpecifyKind(day.Date + clock, DateTimeKind.Local)).ToUnixTimeSeconds();
@@ -822,7 +848,12 @@ public partial class PlayWindow
 
     private async Task LoadFriendsAsync()
     {
-        if (hub is not { SignedIn: true }) return;
+        if (hub is not { SignedIn: true })
+        {
+            FriendsList.Children.Clear();
+            FriendsList.Children.Add(Note("Friends open when you are signed in with Discord."));
+            return;
+        }
         JsonObject reply;
         try { reply = await hub.GetAsync("/api/friends"); }
         catch (HubException error) { FriendsList.Children.Clear(); FriendsList.Children.Add(Note(error.Message)); return; }
@@ -905,8 +936,6 @@ public partial class PlayWindow
 
     // ------------------------------------------------------------------ small builders
 
-    private string LegacyAccount => (Is21 ? fifa21.Accounts : fifa20.Accounts).Selected(host: false);
-    private bool CanPlayWithoutDiscord => hub is not null && !hub.SignedIn && !discordReady;
 
     private static string DisplayName(JsonObject? user) =>
         user?["globalName"]?.GetValue<string>() is { Length: > 0 } g ? g : user?["username"]?.GetValue<string>() ?? "";
@@ -939,7 +968,7 @@ public partial class PlayWindow
     {
         var button = new Button
         {
-            Content = text, Height = 34, Width = width, Margin = margin ?? new Thickness(0),
+            Content = text, Height = 34, Width = width, Margin = margin ?? new Thickness(0), HorizontalAlignment = HorizontalAlignment.Left,
             Style = (Style)FindResource(primary ? "ActionButtonStyle" : "SettingsButtonStyle"),
         };
         button.Click += click;

@@ -31,6 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import discord as discord_api   # noqa: E402
 import games as games_api       # noqa: E402
+import store as store_module  # noqa: E402
 from store import HubError, Store  # noqa: E402
 
 MAX_BODY = 64 * 1024
@@ -234,7 +235,8 @@ def build_public(hub):
         except (KeyError, TypeError, ValueError):
             raise HubError(f"'{key}' must be a number.") from None
 
-    r.add("GET", "/api/health", lambda ctx: {"ok": True, "time": int(hub.clock())})
+    r.add("GET", "/api/health", lambda ctx: {"ok": True, "time": int(hub.clock()), "online": s.row(
+        "SELECT count(*) AS n FROM presence WHERE updated_at > ? AND state <> 'offline'", int(hub.clock()) - 120)["n"]})
     r.add("GET", "/api/auth/config", lambda ctx: hub.discord.public_config())
 
     def auth(ctx):
@@ -251,7 +253,7 @@ def build_public(hub):
         except discord_api.DiscordError as error:
             raise HubError(str(error), 502) from None
         known = hub.games.known_accounts()
-        session, user = s.sign_in(profile, known, str(body.get("previousAccount") or "") or None, str(body.get("device") or ""))
+        session, user = s.sign_in(profile, known, str(body.get("device") or ""))
         joined = hub.discord.join_guild(profile["id"], token["access_token"])
         log(f"sign-in discord={profile['id']} account={user['account']} joinedServer={joined}")
         return {"token": session, "user": hub.user_view(user), "joinedServer": joined}
@@ -345,7 +347,7 @@ def build_admin(hub):
 
     def status(ctx):
         counts = {k: s.row(f"SELECT count(*) AS n FROM {k}")["n"] for k in ("users", "tournaments", "fixtures", "notifications")}
-        return {"discord": hub.discord.status(), "counts": counts, "time": int(hub.clock()),
+        return {"discord": hub.discord.status(), "counts": counts, "accountLinks": s.account_links(), "time": int(hub.clock()),
                 "houseRules": s.setting("house_rules", DEFAULT_HOUSE_RULES), "invite": s.setting("discord_invite")}
 
     r.add("GET", "/admin/status", status)
@@ -357,9 +359,14 @@ def build_admin(hub):
             if invite and not re.fullmatch(r"https://(discord\.gg|discord\.com/invite)/[A-Za-z0-9-]{2,40}", invite):
                 raise HubError("The invite is a https://discord.gg/... link.")
             s.set_setting("discord_invite", invite or None)
+        if "accountLinks" in b:
+            links = {str(k).lower(): str(v) for k, v in (b["accountLinks"] or {}).items()}
+            if not all(1 < len(k) <= 32 and store_module.ACCOUNT.fullmatch(v) for k, v in links.items()):
+                raise HubError("accountLinks maps Discord usernames to account names (3-16 letters, digits, . _ -).")
+            s.set_setting("account_links", links)
         if "houseRules" in b:
             s.set_setting("house_rules", [str(x)[:40] for x in b["houseRules"]][:30])
-        s.audit(actor(ctx), "settings", **{k: v for k, v in b.items() if k in ("invite", "houseRules")})
+        s.audit(actor(ctx), "settings", **{k: v for k, v in b.items() if k in ("invite", "houseRules", "accountLinks")})
         return status(ctx)
 
     r.add("POST", "/admin/settings", settings)

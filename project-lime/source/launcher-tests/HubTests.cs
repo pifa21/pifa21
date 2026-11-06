@@ -97,7 +97,7 @@ public sealed class HubTests
         {
             var client = new HubClient($"127.0.0.1:{hubPort}");
             using var http = new HttpClient();
-            JsonObject reply = await client.SignInWithDiscordAsync("kevin", authorize =>
+            JsonObject reply = await client.SignInWithDiscordAsync(authorize =>
             {
                 var q = HubClient.ParseQuery(authorize.PathAndQuery);
                 Assert.Equal(HubClient.RedirectUri, q["redirect_uri"]);
@@ -115,7 +115,7 @@ public sealed class HubTests
             Assert.Equal("session-1", client.Token);
             Assert.Equal("kevin", client.Account);
             Assert.Contains("\"code\":\"good-code\"", postedBody);
-            Assert.Contains("\"previousAccount\":\"kevin\"", postedBody);
+            Assert.DoesNotContain("previousAccount", postedBody);            // no account is chosen on this PC
             Assert.True(new HubClient($"127.0.0.1:{hubPort}").SignedIn);             // the session is kept for the next start
         }
         finally

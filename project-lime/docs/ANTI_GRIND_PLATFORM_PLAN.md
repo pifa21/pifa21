@@ -35,11 +35,10 @@ Working plan and progress log. Kept in the project so the work survives long ses
 ## Progress
 
 - [x] Anti Grind launcher name + AG logo published (4.0.6)
-- [ ] Hub service + tests
-- [ ] Deploy hub on VPS (replaces ar-downloads)
-- [ ] Launcher: Discord sign-in, dashboard, rich presence, tournaments, friends, notifications
-- [ ] Game servers: friends + fixture pairing + results (FIFA 21, FIFA 20)
-- [ ] Anti Revival Tools: tournaments, Discord settings, account links
-- [ ] End-to-end tests (4-team single knockout, scheduling, forfeits, restarts, concurrency)
-- [ ] Discord Developer Portal configuration
-- [ ] Release + guide
+- [x] Hub service + tests (services/hub, 25 tests: 4-team knockout, forfeits, restarts, concurrency, corrections, all formats, HTTP)
+- [x] Hub deployed on the VPS (ar-downloads unit, /launcher unchanged, nightly backup); live test against both game databases
+- [x] Launcher: Discord sign-in, Home dashboard, Rich Presence, Tournaments, Friends, Matches, toast + sound (4.0.7); no lockout until Discord is configured
+- [x] Game servers: FIFA 21 claim friends + play-with (deployed); FIFA 20 friends + play-with through the existing bridge op
+- [x] Anti Revival Tools: Tournaments, Discord & players
+- [ ] Discord Developer Portal: owner adds the redirect URI and sets the client secret in Tools (secret was never provided)
+- [x] Guide: docs/ANTI_GRIND_GUIDE.md

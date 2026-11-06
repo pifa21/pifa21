@@ -95,9 +95,9 @@ class Base(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.dir, ignore_errors=True)
 
-    def user(self, n, previous=None):
+    def user(self, n):
         profile = {"id": str(100000000000000000 + n), "username": f"player{n}", "global_name": f"Player {n}", "avatar": None}
-        token, u = self.store.sign_in(profile, set(), previous)
+        token, u = self.store.sign_in(profile, set())
         return u["discord_id"], token
 
     def tournament(self, players=4, fmt="knockout1", starts=None, **extra):
@@ -441,14 +441,20 @@ class Formats(Base):
 
 
 class Accounts(Base):
-    def test_first_sign_in_keeps_the_previous_account_once(self):
-        d1, _ = self.user(1, previous="kevin")
-        self.assertEqual(self.store.user(d1)["account"], "kevin")
-        d2, _ = self.user(2, previous="kevin")                    # already linked: a new name, not someone's club
-        self.assertNotEqual(self.store.user(d2)["account"].lower(), "kevin")
-        self.store.link_account(d2, "kevin", "kevin")             # the owner moves it
-        self.assertEqual(self.store.user(d2)["account"], "kevin")
-        self.assertIsNone(self.store.user(d1)["account"])
+    def test_discord_usernames_get_their_existing_accounts(self):
+        sign = lambda i, name: self.store.sign_in({"id": str(i), "username": name, "global_name": None, "avatar": None}, set())[1]
+        expected = {"kev___1": "kevin", "yellowbelly98": "Cesar", "kxyn.": "kxyn", "dz.p": "Lime", "rageed_goat": "Rageed"}
+        for i, (name, account) in enumerate(expected.items()):
+            self.assertEqual(sign(10 + i, name)["account"], account)
+        self.assertEqual(sign(10, "kev___1")["account"], "kevin")             # the next sign-in keeps it
+        self.assertEqual(sign(30, "kxyn")["account"], "kxyn2")                # not the owner's "kxyn." : a new account
+        self.assertNotIn(sign(31, "Lime")["account"].lower(), {"lime"})       # names of linked accounts are reserved
+        self.store.link_account("30", "kevin", "kevin")                       # the owner can still move an account
+        self.assertEqual(self.store.user("30")["account"], "kevin")
+        self.assertIsNone(self.store.user("10")["account"])
+        self.assertEqual(sign(10, "kev___1")["account"], None)                # held by another user now: not taken back
+        self.store.set_setting("account_links", {"newbie": "Newbie01"})
+        self.assertEqual(sign(32, "NewBie")["account"], "Newbie01")
 
     def test_new_names_avoid_existing_accounts(self):
         profile = {"id": "5", "username": "kevin", "global_name": None, "avatar": None}
@@ -491,7 +497,7 @@ class Http(Base):
         self.admin = ThreadingHTTPServer(("127.0.0.1", 0), hubmod.make_handler(self.hub, hubmod.build_admin(self.hub), admin_token="s3cret-token-1234"))
         for server in (self.public, self.admin):
             threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.discord.users["c1"] = {"id": "201", "username": "alpha", "global_name": "Alpha", "avatar": None}
+        self.discord.users["c1"] = {"id": "201", "username": "kev___1", "global_name": "Alpha", "avatar": None}
         self.discord.users["c2"] = {"id": "202", "username": "beta", "global_name": None, "avatar": "abc"}
 
     def tearDown(self):
@@ -520,14 +526,13 @@ class Http(Base):
             self.assertEqual(json.loads(r.read())["version"], "4.0.6")
         self.assertEqual(self.call("GET", "/api/me")[0], 401)
         self.assertEqual(self.call("POST", "/api/auth/discord", {"code": "c1", "redirectUri": "http://evil.example/cb"})[0], 400)
-        status, a = self.call("POST", "/api/auth/discord", {"code": "c1", "redirectUri": "http://127.0.0.1:47613/callback",
-                                                           "previousAccount": "kevin"})
+        status, a = self.call("POST", "/api/auth/discord", {"code": "c1", "redirectUri": "http://127.0.0.1:47613/callback"})
         self.assertEqual(status, 200, a)
         self.assertEqual(a["user"]["account"], "kevin")
         _, b = self.call("POST", "/api/auth/discord", {"code": "c2"})
         status, me = self.call("GET", "/api/me", token=a["token"])
         self.assertEqual(status, 200)
-        self.assertEqual(me["user"]["username"], "alpha")
+        self.assertEqual(me["user"]["username"], "kev___1")
         self.assertEqual(me["games"]["fifa21"]["coins"], 1000)
         self.assertEqual(self.call("POST", "/api/friends", {"username": "beta"}, a["token"])[1]["state"], "pending")
         self.assertEqual(self.call("POST", "/api/friends/201/accept", {}, b["token"])[0], 200)
