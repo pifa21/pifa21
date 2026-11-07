@@ -18,7 +18,8 @@ The developers' Pro cards (rules/cards.json aquaProCards, migration 066):
 Other custom cards:
 
   Flashback  Jakub Błaszczykowski    p16942210.dds   (2026-10-30, sized to FUT Birthday Reus,
-             p134406078: hair at y 2, head 69 px wide 30 px below it, centre x 139)
+             p134406078: hair at y 2, head 69 px wide 30 px below it, centre x 139;
+             2026-11-07, lower-body 70% dark shade ramp and 76 px lower-corner arm fade)
 
 A head uploaded in the panel's card editor and selected for a card is served
 before a file here (ContentCache.GetPlayerHeadAsync), so a card whose portrait

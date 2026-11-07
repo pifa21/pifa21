@@ -51,13 +51,18 @@ The rating and position sit on the left, so the head is right of centre and the 
 
    Without `--install` the files go beside the PNG (or into `--out`).
 
-   The converter adds two fades, both measured on EA's portraits:
+   The converter adds three fades, all measured on EA's portraits:
+   - **Body shade:** from y 130 to 170 the body's RGB colours blend 70% towards a dark tone (`24, 28, 32` by default, or
+     `--tint R,G,B` and `--tint-strength S`) and hold below that, matching EA's median body brightness curve (down to
+     about a third by y 170, before the alpha fade starts). That way a bright kit or white sponsor logo melts into the
+     card instead of staying bright under the stats. `--no-tint` keeps the colours as exported.
    - **Bottom:** the body fades out from y 175 to 248 along EA's own curve. Across the body's middle EA's art is still
      0.96 opaque at y 174, half at y 214 and 0.07 at y 238, so on a card the name sits over an already faded body.
      `--no-fade` keeps the bottom as exported.
    - **Lower corners:** below row 100 the body fades out towards the left and right edges, over a width that grows to
-     28 px by row 150. EA's art is only 4–6% opaque at the very edge in the shoulder rows, and nothing of it reaches
-     the sides above row 100, so the head is never touched. `--no-corner-fade` keeps the sides as exported.
+     28 px by row 150 (or wider with `--corner-fade-width W` when a scaled cut-out's arm ends inside the canvas). EA's
+     art is only 4–6% opaque at the very edge in the shoulder rows, and nothing of it reaches the sides above row 100,
+     so the head is never touched. `--no-corner-fade` keeps the sides as exported.
 7. **Ship.** Commit the two files, push to `main` (which deploys), then fully restart FIFA 21: the client caches heads.
    The server log shows `Serving custom player head resource=<id> file=p<id>.dds` when FIFA asks for it.
 

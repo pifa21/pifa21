@@ -44,9 +44,21 @@ def main():
         assert 90 <= decoded[214, 130, 3] <= 150, decoded[214, 130, 3]
         assert decoded[241:, :, 3].max() < 16 and decoded[248:, :, 3].max() == 0, "the body still shows at the bottom"
         assert decoded[100, 130, 3] == 255 and decoded[100, 130, 0] > 180, "the head lost its colour"
-        # Edge texels keep the subject's colour, not black, so no dark fringe.
-        edge = decoded[(decoded[..., 3] > 0) & (decoded[..., 3] < 200)]
+        # Above the body-tint ramp, edge texels keep the subject's colour, not black, so no dark fringe.
+        upper = decoded[:mpp.TINT_START]
+        edge = upper[(upper[..., 3] > 0) & (upper[..., 3] < 200)]
         assert edge.size and edge[:, 0].mean() > 150, "edges darkened"
+        # The lower-body shade ramp leaves row 130 untinted, reaches half strength at row 150, and holds from row 170.
+        assert decoded[130, 130, 0] > 180, decoded[130, 130]
+        assert 100 <= decoded[150, 130, 0] <= 145, decoded[150, 130]
+        assert 60 <= decoded[170, 130, 0] <= 90 and abs(int(decoded[170, 130, 0]) - int(decoded[200, 130, 0])) <= 8, (
+            decoded[170, 130], decoded[200, 130]
+        )
+        _, untinted_png, _ = mpp.convert(source, "999000003", folder, apply_tint=False)
+        assert np.asarray(Image.open(untinted_png))[170, 130, 0] > 180, "--no-tint still darkened the body"
+        _, purple_png, _ = mpp.convert(source, "999000004", folder, tint=(92, 57, 105))
+        purple = np.asarray(Image.open(purple_png))[170, 130]
+        assert purple[2] > 60 and purple[2] > decoded[170, 130, 2] + 30, "--tint did not shift the lower body colour"
         assert measured["top of the hair, y"] <= 3 and 125 <= measured["head centre, x"] <= 135, measured
 
         # Corner fade: a body that runs off both sides fades out at the edges below row 100, and only there.
@@ -63,6 +75,9 @@ def main():
         assert faded[125, 0] < faded[125, 8] < 255 and faded[125, 20] == 255, "no gradual fade between rows 100 and 150"
         _, kept_png, _ = mpp.convert(wide_source, "999000006", folder, apply_corner_fade=False)
         assert np.asarray(Image.open(kept_png))[160, 0, 3] == 255, "--no-corner-fade still faded the sides"
+        _, wider_png, _ = mpp.convert(wide_source, "999000007", folder, corner_fade_width=76)
+        wider = np.asarray(Image.open(wider_png))[..., 3]
+        assert wider[60, 0] == 255 and wider[175, 40] < faded[175, 40], "--corner-fade-width did not widen the lower side fade"
 
         if EA_REFERENCE.exists():
             # EA's own art (485 x 567, the same shape) must read as EA-like.
