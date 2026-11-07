@@ -78,6 +78,10 @@ def main():
         _, wider_png, _ = mpp.convert(wide_source, "999000007", folder, corner_fade_width=76)
         wider = np.asarray(Image.open(wider_png))[..., 3]
         assert wider[60, 0] == 255 and wider[175, 40] < faded[175, 40], "--corner-fade-width did not widen the lower side fade"
+        _, lopsided_png, _ = mpp.convert(wide_source, "999000008", folder, corner_fade_width=76, corner_fade_width_right=40)
+        lopsided = np.asarray(Image.open(lopsided_png))[..., 3]
+        assert abs(int(lopsided[175, 40]) - int(wider[175, 40])) <= 2, "--corner-fade-width-right changed the left side"
+        assert lopsided[175, 219 - 40] > wider[175, 219 - 40], "--corner-fade-width-right did not narrow the right side"
 
         if EA_REFERENCE.exists():
             # EA's own art (485 x 567, the same shape) must read as EA-like.

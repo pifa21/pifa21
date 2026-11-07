@@ -111,26 +111,30 @@ def feather_body_edges(rgba, radius=3.5, start_y=105.0, span_y=12.0):
     return rgba
 
 
-def corner_fade(rgba, max_width=CORNER_FADE_WIDTH):
-    """Fades the body out towards the left and right edges in the lower part, as EA's art does.
-
-    Measured on EA's 1,284 promo portraits: in the shoulder rows (120-180) the average opacity is only 4-6% at the very
-    edge and rises over about 30 px, and above row 100 nothing reaches the sides. So the fade is off above row
-    CORNER_FADE_FROM, widens to max_width px by row CORNER_FADE_FULL (or 175 for wider arm fades) and stays at that width
-    below. An arm cut off where the original photo ended then fades out instead of ending in a hard edge; the head is never
-    touched.
-    """
+def corner_fade_keep(distance, max_width):
+    """How much of each pixel one side's fade keeps, by row and by its distance from that edge."""
     y = np.arange(HEIGHT, dtype=np.float64)
     if max_width > CORNER_FADE_WIDTH:
         u_y = np.clip((y - 110.0) / (175.0 - 110.0), 0, 1)
         width = max_width * (u_y * u_y * (3.0 - 2.0 * u_y))
     else:
         width = max_width * np.clip((y - CORNER_FADE_FROM) / (CORNER_FADE_FULL - CORNER_FADE_FROM), 0, 1)
-    x = np.arange(WIDTH, dtype=np.float64)
-    distance = np.minimum(x, WIDTH - 1 - x) + 0.5
     t = np.clip(distance[None, :] / np.maximum(width[:, None], 1e-6), 0, 1)
-    keep = np.where(width[:, None] > 0, t * t * (3 - 2 * t), 1)
-    rgba[..., 3] *= keep
+    return np.where(width[:, None] > 0, t * t * (3 - 2 * t), 1)
+
+
+def corner_fade(rgba, max_width=CORNER_FADE_WIDTH, right_width=None):
+    """Fades the body out towards the left and right edges in the lower part, as EA's art does.
+
+    Measured on EA's 1,284 promo portraits: in the shoulder rows (120-180) the average opacity is only 4-6% at the very
+    edge and rises over about 30 px, and above row 100 nothing reaches the sides. So the fade is off above row
+    CORNER_FADE_FROM, widens to max_width px by row CORNER_FADE_FULL (or 175 for wider arm fades) and stays at that width
+    below. An arm cut off where the original photo ended then fades out instead of ending in a hard edge; the head is never
+    touched. right_width sets the right side on its own; None uses max_width for both.
+    """
+    x = np.arange(WIDTH, dtype=np.float64)
+    rgba[..., 3] *= corner_fade_keep(x + 0.5, max_width)
+    rgba[..., 3] *= corner_fade_keep(WIDTH - 1 - x + 0.5, max_width if right_width is None else right_width)
     return rgba
 
 
@@ -181,7 +185,7 @@ def parse_tint(value):
 
 
 def convert(source, resource_id, out_dir, apply_fade=True, apply_corner_fade=True, apply_tint=True,
-            tint=DEFAULT_TINT, tint_strength=TINT_STRENGTH, corner_fade_width=CORNER_FADE_WIDTH):
+            tint=DEFAULT_TINT, tint_strength=TINT_STRENGTH, corner_fade_width=CORNER_FADE_WIDTH, corner_fade_width_right=None):
     image = Image.open(source)
     ratio = image.width / image.height
     if abs(ratio - WIDTH / HEIGHT) > 0.01 * WIDTH / HEIGHT:
@@ -195,7 +199,7 @@ def convert(source, resource_id, out_dir, apply_fade=True, apply_corner_fade=Tru
     if apply_fade:
         rgba = fade(rgba)
     if apply_corner_fade:
-        rgba = corner_fade(rgba, max_width=corner_fade_width)
+        rgba = corner_fade(rgba, max_width=corner_fade_width, right_width=corner_fade_width_right)
     rgba = bleed_edges(rgba)
     pixels = np.clip(np.rint(rgba * 255), 0, 255).astype(np.uint8)
     payload = bcn.encode(Image.fromarray(pixels, mode="RGBA"), b"DXT5")
@@ -222,6 +226,8 @@ def main():
                         help="blend strength at y >= 170 in 0..1 (default: %(default)s)")
     parser.add_argument("--corner-fade-width", type=float, default=CORNER_FADE_WIDTH,
                         help="side fade width in game px for lower corners/arms (default: %(default)s)")
+    parser.add_argument("--corner-fade-width-right", type=float,
+                        help="the right side's fade width, if it differs from --corner-fade-width")
     parser.add_argument("--no-tint", action="store_true", help="keep the body's RGB colours untinted")
     parser.add_argument("--no-fade", action="store_true", help="keep the bottom as exported (no fade out by y 241)")
     parser.add_argument("--no-corner-fade", action="store_true", help="keep the sides as exported (no fade towards the lower corners)")
@@ -232,7 +238,8 @@ def main():
     dds, png, measured = convert(args.png, args.resource_id, out_dir, apply_fade=not args.no_fade,
                                  apply_corner_fade=not args.no_corner_fade, apply_tint=not args.no_tint,
                                  tint=args.tint, tint_strength=args.tint_strength,
-                                 corner_fade_width=args.corner_fade_width)
+                                 corner_fade_width=args.corner_fade_width,
+                                 corner_fade_width_right=args.corner_fade_width_right)
     print(f"Wrote {dds} ({dds.stat().st_size} bytes, 220 x 256 DXT5) and its preview {png.name}")
     if measured is None:
         print("WARNING: the portrait has no visible pixels.")

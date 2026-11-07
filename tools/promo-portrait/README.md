@@ -60,9 +60,10 @@ The rating and position sit on the left, so the head is right of centre and the 
      0.96 opaque at y 174, half at y 214 and 0.07 at y 238, so on a card the name sits over an already faded body.
      `--no-fade` keeps the bottom as exported.
    - **Lower corners:** below row 100 the body fades out towards the left and right edges, over a width that grows to
-     28 px by row 150 (or wider with `--corner-fade-width W` when a scaled cut-out's arm ends inside the canvas). EA's
-     art is only 4–6% opaque at the very edge in the shoulder rows, and nothing of it reaches the sides above row 100,
-     so the head is never touched. `--no-corner-fade` keeps the sides as exported.
+     28 px by row 150. When a scaled cut-out's arm ends inside the canvas, `--corner-fade-width W` widens it and also
+     softens the body's cut-out edges; `--corner-fade-width-right W` sets the right side on its own. EA's art is only 4–6%
+     opaque at the very edge in the shoulder rows, and nothing of it reaches the sides above row 100, so the head is never
+     touched. `--no-corner-fade` keeps the sides as exported.
 7. **Ship.** Commit the two files, push to `main` (which deploys), then fully restart FIFA 21: the client caches heads.
    The server log shows `Serving custom player head resource=<id> file=p<id>.dds` when FIFA asks for it.
 
