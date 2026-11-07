@@ -1,12 +1,15 @@
 """Turns a promo portrait PNG into the FIFA 21 texture for one card: p<resourceId>.dds, 220 x 256, DXT5 (BC3), one mip.
 
 Usage:
-    python make_promo_portrait.py portrait.png 50527512 [--out FOLDER] [--install] [--no-fade] [--no-corner-fade]
+    python make_promo_portrait.py portrait.png 50527512 [--out FOLDER] [--install] [--tint R,G,B] [--tint-strength S]
+                                                        [--corner-fade-width W] [--no-tint] [--no-fade] [--no-corner-fade]
 
 The PNG is the one PIFA21-Promo-Portrait-Export.jsx saves: transparent, any size with the shape of 220 x 256 (the template
 is 880 x 1024). Unlike the panel's head upload, nothing is re-centred or re-scaled to fit a box: the framing you set
 in Photoshop is the framing FIFA shows. The converter only
   - resizes to 220 x 256 with premultiplied alpha, so edges keep their colour;
+  - darkens/tints the body's colours from y 130 to 170 along EA's median brightness curve (70% towards a dark card tone by
+    y 170 and holding below that), so a bright kit or sponsor logo melts into the card before going transparent, unless --no-tint;
   - fades the body out from y 175 to 248 along EA's own curve (half opacity by about y 214), so the card's name sits over
     a faded body, unless --no-fade;
   - fades it out towards the left and right edges below row 100, over up to 28 px, as EA's art does, so an arm cut off
@@ -27,7 +30,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools" / "fifa21-currency-art"))
@@ -39,6 +42,10 @@ INSTALL_DIR = ROOT / "ultimateteam" / "runtime-source" / "ultimateteam21" / "cus
 # 214, 0.19 at 230, 0.07 at 238, 0.01 at 246. A smoothstep from 175 to 248 follows that within about 0.05.
 FADE_START, FADE_END = 175, 248
 CORNER_FADE_FROM, CORNER_FADE_FULL, CORNER_FADE_WIDTH = 100, 150, 28
+# EA's 1,284 promo portraits, median body brightness (x 100-160) relative to rows 120-135: 0.99 at row 130, 0.89 at 140,
+# 0.71 at 150, 0.44 at 160, 0.32 at 170-180. Blending RGB 70% towards a dark tone along a smoothstep from 130 to 170 matches that.
+TINT_START, TINT_END, TINT_STRENGTH = 130, 170, 0.70
+DEFAULT_TINT = (24, 28, 32)
 
 # EA's promo portraits, middle half of 1,284 (and the median), in game pixels.
 EA_RANGES = {
@@ -72,6 +79,16 @@ def resize_premultiplied(image):
     return np.concatenate((np.clip(rgb, 0, 1), a), axis=-1)
 
 
+def body_tint(rgba, tint=DEFAULT_TINT, strength=TINT_STRENGTH):
+    """Blends the body's RGB towards a dark or card-matched tone from TINT_START to TINT_END and holds below that."""
+    y = np.arange(HEIGHT, dtype=np.float64)
+    t = np.clip((y - TINT_START) / (TINT_END - TINT_START), 0, 1)
+    blend = np.clip(strength, 0, 1) * t * t * (3 - 2 * t)
+    target = np.asarray(tint, dtype=np.float64) / 255
+    rgba[..., :3] = rgba[..., :3] * (1 - blend[:, None, None]) + target[None, None, :] * blend[:, None, None]
+    return rgba
+
+
 def fade(rgba):
     """Fades the body out from FADE_START to FADE_END along EA's own curve, so a card's name sits over a faded body."""
     y = np.arange(HEIGHT, dtype=np.float64)
@@ -81,21 +98,43 @@ def fade(rgba):
     return rgba
 
 
-def corner_fade(rgba):
+def feather_body_edges(rgba, radius=3.5, start_y=105.0, span_y=12.0):
+    """Softens jagged cut-out edges on the lower body/arms below start_y without touching the head or hair."""
+    y = np.arange(HEIGHT, dtype=np.float64)
+    a_u8 = np.clip(np.rint(rgba[..., 3] * 255), 0, 255).astype(np.uint8)
+    eroded = Image.fromarray(a_u8, mode="L").filter(ImageFilter.MinFilter(3))
+    blurred = eroded.filter(ImageFilter.GaussianBlur(radius=radius))
+    a_feathered = np.minimum(rgba[..., 3], np.asarray(blurred, dtype=np.float64) / 255.0)
+    a_feathered = np.clip(a_feathered / 0.96, 0, 1)
+    below_head = np.clip((y - start_y) / span_y, 0, 1)[:, None]
+    rgba[..., 3] = rgba[..., 3] * (1.0 - below_head) + a_feathered * below_head
+    return rgba
+
+
+def corner_fade_keep(distance, max_width):
+    """How much of each pixel one side's fade keeps, by row and by its distance from that edge."""
+    y = np.arange(HEIGHT, dtype=np.float64)
+    if max_width > CORNER_FADE_WIDTH:
+        u_y = np.clip((y - 110.0) / (175.0 - 110.0), 0, 1)
+        width = max_width * (u_y * u_y * (3.0 - 2.0 * u_y))
+    else:
+        width = max_width * np.clip((y - CORNER_FADE_FROM) / (CORNER_FADE_FULL - CORNER_FADE_FROM), 0, 1)
+    t = np.clip(distance[None, :] / np.maximum(width[:, None], 1e-6), 0, 1)
+    return np.where(width[:, None] > 0, t * t * (3 - 2 * t), 1)
+
+
+def corner_fade(rgba, max_width=CORNER_FADE_WIDTH, right_width=None):
     """Fades the body out towards the left and right edges in the lower part, as EA's art does.
 
     Measured on EA's 1,284 promo portraits: in the shoulder rows (120-180) the average opacity is only 4-6% at the very
     edge and rises over about 30 px, and above row 100 nothing reaches the sides. So the fade is off above row
-    CORNER_FADE_FROM, widens to CORNER_FADE_WIDTH px by row CORNER_FADE_FULL and stays at that width below. An arm cut off
-    where the original photo ended then fades out instead of ending in a hard edge; the head is never touched.
+    CORNER_FADE_FROM, widens to max_width px by row CORNER_FADE_FULL (or 175 for wider arm fades) and stays at that width
+    below. An arm cut off where the original photo ended then fades out instead of ending in a hard edge; the head is never
+    touched. right_width sets the right side on its own; None uses max_width for both.
     """
-    y = np.arange(HEIGHT, dtype=np.float64)
-    width = CORNER_FADE_WIDTH * np.clip((y - CORNER_FADE_FROM) / (CORNER_FADE_FULL - CORNER_FADE_FROM), 0, 1)
     x = np.arange(WIDTH, dtype=np.float64)
-    distance = np.minimum(x, WIDTH - 1 - x) + 0.5
-    t = np.clip(distance[None, :] / np.maximum(width[:, None], 1e-6), 0, 1)
-    keep = np.where(width[:, None] > 0, t * t * (3 - 2 * t), 1)
-    rgba[..., 3] *= keep
+    rgba[..., 3] *= corner_fade_keep(x + 0.5, max_width)
+    rgba[..., 3] *= corner_fade_keep(WIDTH - 1 - x + 0.5, max_width if right_width is None else right_width)
     return rgba
 
 
@@ -138,17 +177,29 @@ def framing(alpha):
     }
 
 
-def convert(source, resource_id, out_dir, apply_fade=True, apply_corner_fade=True):
+def parse_tint(value):
+    parts = [p.strip() for p in value.split(",")]
+    if len(parts) != 3 or not all(p.isdigit() and 0 <= int(p) <= 255 for p in parts):
+        raise argparse.ArgumentTypeError(f"Expected R,G,B in 0..255 (e.g. 24,28,32), got {value!r}.")
+    return tuple(int(p) for p in parts)
+
+
+def convert(source, resource_id, out_dir, apply_fade=True, apply_corner_fade=True, apply_tint=True,
+            tint=DEFAULT_TINT, tint_strength=TINT_STRENGTH, corner_fade_width=CORNER_FADE_WIDTH, corner_fade_width_right=None):
     image = Image.open(source)
     ratio = image.width / image.height
     if abs(ratio - WIDTH / HEIGHT) > 0.01 * WIDTH / HEIGHT:
         raise SystemExit(f"{source} is {image.width} x {image.height}; a promo portrait has the shape of 220 x 256 (the template's "
                          "880 x 1024). Export it from the Photoshop template.")
     rgba = resize_premultiplied(image)
+    if apply_corner_fade and corner_fade_width > CORNER_FADE_WIDTH:
+        rgba = feather_body_edges(rgba)
+    if apply_tint and tint is not None and tint_strength > 0:
+        rgba = body_tint(rgba, tint=tint, strength=tint_strength)
     if apply_fade:
         rgba = fade(rgba)
     if apply_corner_fade:
-        rgba = corner_fade(rgba)
+        rgba = corner_fade(rgba, max_width=corner_fade_width, right_width=corner_fade_width_right)
     rgba = bleed_edges(rgba)
     pixels = np.clip(np.rint(rgba * 255), 0, 255).astype(np.uint8)
     payload = bcn.encode(Image.fromarray(pixels, mode="RGBA"), b"DXT5")
@@ -169,6 +220,15 @@ def main():
     parser.add_argument("resource_id", help="the card's resource id (digits), e.g. 50527512")
     parser.add_argument("--out", type=Path, help="folder for p<id>.dds and p<id>.png (default: beside the PNG)")
     parser.add_argument("--install", action="store_true", help="write into the server's custom-playerheads folder")
+    parser.add_argument("--tint", type=parse_tint, default=DEFAULT_TINT,
+                        help="target R,G,B colour for the lower-body shade ramp (default: %(default)s)")
+    parser.add_argument("--tint-strength", type=float, default=TINT_STRENGTH,
+                        help="blend strength at y >= 170 in 0..1 (default: %(default)s)")
+    parser.add_argument("--corner-fade-width", type=float, default=CORNER_FADE_WIDTH,
+                        help="side fade width in game px for lower corners/arms (default: %(default)s)")
+    parser.add_argument("--corner-fade-width-right", type=float,
+                        help="the right side's fade width, if it differs from --corner-fade-width")
+    parser.add_argument("--no-tint", action="store_true", help="keep the body's RGB colours untinted")
     parser.add_argument("--no-fade", action="store_true", help="keep the bottom as exported (no fade out by y 241)")
     parser.add_argument("--no-corner-fade", action="store_true", help="keep the sides as exported (no fade towards the lower corners)")
     args = parser.parse_args()
@@ -176,7 +236,10 @@ def main():
         raise SystemExit(f"The resource id must be digits only, not {args.resource_id!r}.")
     out_dir = INSTALL_DIR if args.install else (args.out or args.png.resolve().parent)
     dds, png, measured = convert(args.png, args.resource_id, out_dir, apply_fade=not args.no_fade,
-                                 apply_corner_fade=not args.no_corner_fade)
+                                 apply_corner_fade=not args.no_corner_fade, apply_tint=not args.no_tint,
+                                 tint=args.tint, tint_strength=args.tint_strength,
+                                 corner_fade_width=args.corner_fade_width,
+                                 corner_fade_width_right=args.corner_fade_width_right)
     print(f"Wrote {dds} ({dds.stat().st_size} bytes, 220 x 256 DXT5) and its preview {png.name}")
     if measured is None:
         print("WARNING: the portrait has no visible pixels.")
